@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import json
 import os
+import sys
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
@@ -16,7 +18,16 @@ from .extraction import Result
 from .homepage import normalize_domain
 from .providers import Settings
 from .scheduler import Mode, Scheduler
-from .tavily import BATCH_LIMIT, Tavily
+from .tavily import SearchBudget, Tavily
+from .terminal import Terminal
+
+
+def parse_budget(value: str) -> SearchBudget:
+    if value == "auto":
+        return "auto"
+    if not value.isdecimal():
+        raise argparse.ArgumentTypeError("Use auto or a nonnegative integer")
+    return int(value)
 
 
 async def run(
@@ -24,7 +35,7 @@ async def run(
     provider: Mode,
     cfg: Settings,
     max_pages: int = MAX_PAGES,
-    search_budget: int | None = BATCH_LIMIT,
+    search_budget: SearchBudget | None = "auto",
     corroborate: bool = False,
 ) -> Result:
     async with httpx.AsyncClient(timeout=12, trust_env=False) as client:
@@ -109,11 +120,37 @@ def report(result: Result) -> None:
         print(f"Warning: {warning}")
 
 
+def prompt_domains(ui: Terminal) -> list[str]:
+    while True:
+        try:
+            line = ui.prompt().strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return []
+        if line.lower() in {"q", "quit", "exit"}:
+            return []
+        values = line.replace(",", " ").split()
+        if not values:
+            ui.error("Enter at least one domain.")
+            continue
+        try:
+            for value in values:
+                normalize_domain(value)
+        except ValueError:
+            ui.error(f"Invalid domain: {value}. Use a bare domain such as stripe.com.")
+            continue
+        return values
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Enrich public company domains using confirmed free models."
     )
-    parser.add_argument("domains", nargs="*", help="Bare domains, separated by spaces")
+    parser.add_argument(
+        "domains",
+        nargs="*",
+        help="Bare domains separated by spaces. Omit to enter them interactively.",
+    )
     parser.add_argument("--input", type=Path, help="UTF-8 JSON array of bare domains")
     parser.add_argument(
         "--provider",
@@ -130,10 +167,9 @@ def main() -> int:
     parser.add_argument("--max-pages", type=int, choices=range(1, MAX_PAGES + 1), default=MAX_PAGES)
     parser.add_argument(
         "--search-budget",
-        type=int,
-        choices=range(BATCH_LIMIT + 1),
-        default=BATCH_LIMIT,
-        help="Maximum basic Tavily searches across all domains. 0 uses cache only.",
+        type=parse_budget,
+        default="auto",
+        help="Adaptive by default. Optional nonnegative search cap, 0 uses cache only.",
     )
     parser.add_argument(
         "--no-search", action="store_true", help="Skip external enrichment including cache"
@@ -143,6 +179,13 @@ def main() -> int:
     )
     args = parser.parse_args()
     budget = None if args.no_search else args.search_budget
+    ui = None
+    if not args.input and not args.domains and sys.stdin and sys.stdin.isatty():
+        ui = Terminal()
+        ui.welcome(Settings.read(), args.provider, budget)
+        args.domains = prompt_domains(ui)
+        if not args.domains:
+            return 0
     if bool(args.input) == bool(args.domains):
         parser.error("Use positional domains or --input, exactly one of the two.")
     try:
@@ -164,35 +207,41 @@ def main() -> int:
         with NamedTemporaryFile(dir=directory):
             pass
         cfg = Settings.read()
-        if batch:
-            start = perf_counter()
-            results = asyncio.run(
-                run_batch(
-                    domains,
-                    cfg,
-                    args.provider,
-                    max_pages=args.max_pages,
-                    concurrency=args.concurrency,
-                    report=report,
-                    search_budget=budget,
-                    corroborate=args.corroborate,
+        start = perf_counter()
+        show = ui.report if ui else report
+        with ui.start(domains) if ui else nullcontext():
+            if batch:
+                results = asyncio.run(
+                    run_batch(
+                        domains,
+                        cfg,
+                        args.provider,
+                        max_pages=args.max_pages,
+                        concurrency=args.concurrency,
+                        report=show,
+                        search_budget=budget,
+                        corroborate=args.corroborate,
+                    )
                 )
-            )
-            elapsed = round((perf_counter() - start) * 1000)
-            export_batch(results, directory, elapsed)
-            print(f"{len(results)} unique domains in {elapsed / 1000:.2f}s")
-        else:
-            result = asyncio.run(
-                run(domains[0], args.provider, cfg, args.max_pages, budget, args.corroborate)
-            )
-            results = [result]
-            report(result)
-            export(result, directory)
+                elapsed = round((perf_counter() - start) * 1000)
+                export_batch(results, directory, elapsed)
+                if not ui:
+                    print(f"{len(results)} unique domains in {elapsed / 1000:.2f}s")
+            else:
+                result = asyncio.run(
+                    run(domains[0], args.provider, cfg, args.max_pages, budget, args.corroborate)
+                )
+                results = [result]
+                show(result)
+                export(result, directory)
     except OSError:
         parser.error(
             "Cannot read configuration or write results. Check local access and output path."
         )
-    print(directory / "output.json")
+    if ui:
+        ui.finish(directory, perf_counter() - start)
+    else:
+        print(directory / "output.json")
     if all(r.profile.status == "failed" for r in results):
         return 2
     return int(any(r.profile.status != "complete" for r in results))
