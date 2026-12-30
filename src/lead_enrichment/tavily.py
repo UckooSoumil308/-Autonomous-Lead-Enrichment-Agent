@@ -7,6 +7,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from time import time
+from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -16,9 +17,7 @@ from .providers import Settings
 from .search import SEARCH_URL, classify_search
 
 MONTHLY_ALLOWANCE = 1000
-STOP_AT = MONTHLY_ALLOWANCE - 100
-BATCH_LIMIT = 6
-DOMAIN_LIMIT = 3
+type SearchBudget = int | Literal["auto"]
 TTL = 7 * 86400
 STORE = Path(".tavily-cache") / "search.sqlite3"
 
@@ -72,7 +71,12 @@ def clean_hit(item: dict[str, object]) -> Hit | None:
 
 
 def cache(
-    path: Path, key: str, *, save: list[Hit] | None = None, reserve: bool = False
+    path: Path,
+    key: str,
+    *,
+    save: list[Hit] | None = None,
+    reserve: bool = False,
+    allowance: int = MONTHLY_ALLOWANCE,
 ) -> tuple[float, list[Hit]] | None:
     """A reservation commits before network I/O, including on timeout or cancellation."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -84,7 +88,7 @@ def cache(
             cur = db.execute(
                 """INSERT INTO usage VALUES (?,1) ON CONFLICT(month)
                 DO UPDATE SET spent=spent+1 WHERE spent<?""",
-                (month, STOP_AT),
+                (month, allowance),
             )
             if not cur.rowcount:
                 raise BudgetExhausted
@@ -111,15 +115,20 @@ class Tavily:
     """Batch-scoped search budget. Only this class can issue a keyed search."""
 
     def __init__(
-        self, client: httpx.AsyncClient, cfg: Settings, limit: int = BATCH_LIMIT, path: Path = STORE
+        self,
+        client: httpx.AsyncClient,
+        cfg: Settings,
+        limit: SearchBudget = "auto",
+        path: Path = STORE,
     ):
-        if not 0 <= limit <= BATCH_LIMIT:
-            raise ValueError("Search budget must be between 0 and 6")
+        if limit != "auto" and limit < 0:
+            raise ValueError("Search budget must be nonnegative")
         self.client = client
         self.cfg = cfg
-        self.left = limit
+        self.left = MONTHLY_ALLOWANCE if limit == "auto" else limit
         self.path = path
         self.lock = asyncio.Lock()
+        self.allowance = MONTHLY_ALLOWANCE
         self.checked = False
         self.stop = ""
 
@@ -137,18 +146,17 @@ class Tavily:
         used, limit = account["plan_usage"], account["plan_limit"]
         if type(used) is not int or type(limit) is not int or used < 0 or limit < 1:
             self.stop = "usage_unavailable"
-        elif account.get("paygo_usage") or used >= min(limit, STOP_AT):
+        elif account.get("paygo_usage") or limit > MONTHLY_ALLOWANCE or used >= limit:
             self.stop = "monthly_guard"
         else:
-            self.left = min(self.left, min(limit, STOP_AT) - used)
+            self.allowance = limit
+            self.left = min(self.left, limit - used)
             self.checked = True
 
     def headers(self) -> dict[str, str]:
         return {"Authorization": "Bearer " + self.cfg.tavily_key}
 
     async def find(self, trace: Trace, query: str, *, profiles: bool = False) -> list[Hit]:
-        if len(trace.calls) >= DOMAIN_LIMIT:
-            return []
         call = Lookup(query=query[:395])
         trace.calls.append(call)
         payload: dict[str, object] = dict(
@@ -180,7 +188,9 @@ class Tavily:
                 if self.stop or not self.left:
                     call.status = self.stop or "budget_exhausted"
                     return []
-                await asyncio.to_thread(cache, self.path, key, reserve=True)
+                await asyncio.to_thread(
+                    cache, self.path, key, reserve=True, allowance=self.allowance
+                )
                 self.left -= 1
                 call.reserved = 1
                 call.credits = None
@@ -202,6 +212,8 @@ class Tavily:
                     call.credits = credits
                     if credits > 1:
                         self.stop = "unexpected_charge"
+                else:
+                    self.stop = "unknown_charge"
                 hits = [h for item in data["results"][:10] if (h := clean_hit(item))]
                 call.results = len(hits)
                 await asyncio.to_thread(cache, self.path, key, save=hits)

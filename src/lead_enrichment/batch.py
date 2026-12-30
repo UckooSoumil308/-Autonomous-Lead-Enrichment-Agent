@@ -15,7 +15,7 @@ from .founders import enrich_founders
 from .homepage import Homepage, PageFailure, normalize_domain
 from .providers import Settings
 from .scheduler import Mode, Scheduler
-from .tavily import BATCH_LIMIT, Tavily
+from .tavily import SearchBudget, Tavily
 
 DOMAIN_SECONDS = 60
 MAX_CONCURRENCY = 3
@@ -74,7 +74,7 @@ async def run_batch(
     *,
     max_pages: int = MAX_PAGES,
     concurrency: int = MAX_CONCURRENCY,
-    search_budget: int | None = BATCH_LIMIT,
+    search_budget: SearchBudget | None = "auto",
     corroborate: bool = False,
     report: Callable[[Result], None] | None = None,
 ) -> list[Result]:

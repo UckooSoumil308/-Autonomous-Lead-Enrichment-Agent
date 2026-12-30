@@ -60,7 +60,7 @@ def test_reserve_and_replay(tmp_path):
     assert calls == ["GET", "POST"]
 
 
-@pytest.mark.parametrize("used", [900, 1000, 1200, -1, None])
+@pytest.mark.parametrize("used", [1000, 1200, -1, None])
 def test_balance_fail_closed(tmp_path, used):
     def handle(req):
         assert req.method == "GET"
@@ -86,11 +86,14 @@ def test_disabled(tmp_path, cfg, limit):
     asyncio.run(go())
 
 
-def test_monthly_limit_across_runs(tmp_path, monkeypatch):
-    monkeypatch.setattr(tavily, "STOP_AT", 1)
+def test_monthly_limit_across_runs(tmp_path):
 
     def handle(req):
-        return account(0) if req.method == "GET" else hits()
+        return (
+            httpx.Response(200, json={"account": {"plan_usage": 0, "plan_limit": 1}})
+            if req.method == "GET"
+            else hits()
+        )
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as c:
@@ -145,7 +148,7 @@ def test_expired_cache_requires_new_budget(tmp_path, monkeypatch):
 
 def test_one_remaining_credit_shared(tmp_path):
     def handle(req):
-        return account(899) if req.method == "GET" else hits()
+        return account(999) if req.method == "GET" else hits()
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as c:
