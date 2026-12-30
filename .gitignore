@@ -1,0 +1,40 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python environments and packaging
+.venv/
+venv/
+.tools/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+
+# Test, lint, and type-check caches
+.cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local runtime state and generated outputs
+.tavily-cache/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
+outputs/*
+!outputs/.gitkeep
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
