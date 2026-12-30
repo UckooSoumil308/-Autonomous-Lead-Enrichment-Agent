@@ -101,15 +101,32 @@ def corroborate(hits: list[Hit], domain: str) -> dict[str, list[Hit]]:
     return {name: sources for name, sources in evidence.items() if len(sources) >= 2}
 
 
-def linkedin(hit: Hit, name: str, domain: str) -> str | None:
-    """Require a personal result, the same named subject and an explicit founder link."""
+def executive(role: str) -> str | None:
+    match = re.search(r"\b(CEO|CTO|CFO|COO|CPO|President)\b", role, re.I)
+    return match[1] if match else None
+
+
+def profile_excerpt(text: str) -> str:
+    """Keep professional evidence intact while omitting personal bio and activity."""
+    context = re.split(
+        r"(?i)\b(?:activity|education|reposted|recommendations|people also viewed|liked by)\b",
+        text[:650],
+    )[0]
+    if "headline:" in context.casefold():
+        context = re.sub(r"(?i)\bDescription:.*?(?=## Experience\b|$)", "", context)
+    return context.strip()
+
+
+def linkedin(hit: Hit, name: str, domain: str, role: str = "") -> str | None:
+    """Require a personal result, the same named subject and a supported company role."""
     match = PROFILE.fullmatch(hit.url)
     if not match or not re.fullmatch(NAME, name) or "%" in match[1]:
         return None
     # Indexed personal cards sometimes supply the URL as title and the name as H1.
     # Never attribute a repost, recommendation or related person's bio to the owner.
     url = "https://www.linkedin.com/in/" + match[1].lower()
-    heading = hit.text.lstrip("# ")
+    excerpt = profile_excerpt(hit.text)
+    heading = excerpt.lstrip("# ")
     subject = heading if hit.title.startswith("https://") or not hit.title else hit.title
     if not re.match(
         re.escape(name)
@@ -125,13 +142,16 @@ def linkedin(hit: Hit, name: str, domain: str) -> str | None:
             and re.match(rf"{re.escape(first)} {re.escape(rest[0][0])}\.? Headline:", subject, re.I)
         ):
             return None
-    text = re.split(
-        r"(?i)\b(?:activity|reposted|recommendations|people also viewed|liked by)\b",
-        hit.title + " " + hit.text[:650],
-    )[0]
-    if INSTRUCTION.search(text) or NEGATIVE.search(text):
+    text = hit.title + " " + excerpt
+    if INSTRUCTION.search(hit.title + " " + hit.text[:650]) or NEGATIVE.search(text):
         return None
     company = affiliation(domain)
+    # Only an independently established executive role can substitute for "founder".
+    job = executive(role)
+    if job and not re.search(r"\b(?:former|formerly|ex|previously|retired)\b", text, re.I):
+        headline = rf"{re.escape(name)}(?:\s*[-|–—]\s*|\s+)(?:Headline:\s*)?(?:{company}\s+{job}|{job}\s+(?:at|of|@)\s+{company})(?=$|[.,|·]| (?:Current role:|##|[-–—]))"
+        if re.match(headline, subject, re.I):
+            return url
     title = rf"(?i:{ROLE})(?:\s*(?:&|and|,|/)\s*(?i:CEO|CTO|president))?"
     if re.search(
         rf"\b{title}\b[\s,|:–—-]*(?:(?i:of|at|@)\s*)?{company}|{company}['’s\s,|:–—-]+{title}\b",

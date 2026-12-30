@@ -118,7 +118,7 @@ async def load(context: BrowserContext, link: Candidate, plan: Plan, filtered: b
     page = await context.new_page()
     try:
         await page.route("**/*", web.request_filter(plan.domain, filtered, plan.hosts))
-        if link.origin == "search":
+        if link.origin == "search" or link.category == "announcement":
             # Third-party scripts can delay DOMContentLoaded on event sites.
             # Wait for the first document, then use the same bounded content checks.
             response = await page.goto(link.url, wait_until="commit", timeout=8000)

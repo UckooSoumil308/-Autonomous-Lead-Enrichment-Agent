@@ -73,7 +73,14 @@ def canonical(base: str, href: str, domain: str) -> str | None:
 
 
 def identity(url: str) -> str:
-    return url.replace("https://www.", "https://", 1).rstrip("/")
+    # Collapse regional variants only for corporate pages, preserving the real fetch URL.
+    normalized = url.replace("https://www.", "https://", 1).rstrip("/")
+    return re.sub(
+        r"^(https://[^/]+)/(?:[a-z]{2}(?:-[a-z]{2})?)/(?=(?:newsroom|press|about|company|leadership|team|founders)(?:/|$))",
+        r"\1/",
+        normalized,
+        flags=re.I,
+    )
 
 
 def candidate(
@@ -98,6 +105,11 @@ def candidate(
         return None
     if len(path.split("/")) > 4:
         return None
+    brand = re.escape(domain.split(".")[0])
+    if re.fullmatch(
+        rf"(?:about/)?{brand}[-_](?:labs|inc|group|company)", path, re.I
+    ) or re.fullmatch(rf"about {brand} (?:labs|inc|group|company)", label.strip(), re.I):
+        return Candidate(url, "about", depth, origin)
     for value in (tokens, label.strip().lower()[:70]):
         for category, pattern in CATEGORIES.items():
             if re.search(pattern, value):

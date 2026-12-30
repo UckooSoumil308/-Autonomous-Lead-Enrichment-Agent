@@ -13,8 +13,17 @@ from .discovery import Candidate, canonical, identity
 from .extraction import FounderCandidate, Leader, ProfileCandidate, Result
 from .grounding import executive_title, profile_matches
 from .homepage import Homepage, on_site
-from .identity import NAME, brand, corroborate, founder_names, linkedin, official
-from .tavily import DOMAIN_LIMIT, Hit, Tavily, Trace
+from .identity import (
+    NAME,
+    brand,
+    corroborate,
+    executive,
+    founder_names,
+    linkedin,
+    official,
+    profile_excerpt,
+)
+from .tavily import Hit, Tavily, Trace
 
 
 def cite(trace: Trace, field: str, hit: Hit) -> str:
@@ -144,6 +153,43 @@ def rescore(result: Result) -> None:
         p.status = "partial"
 
 
+async def profile_search(
+    api: Tavily, trace: Trace, person: Leader | FounderCandidate, domain: str, hits: list[Hit]
+) -> dict[str, Hit]:
+    """Try different evidence only while there is an unresolved identity."""
+    name = person.name
+    role = person.role if isinstance(person, Leader) else ""
+
+    def collect(rows: list[Hit]) -> dict[str, Hit]:
+        return {url: h for h in rows if (url := linkedin(h, name, domain, role))}
+
+    matches = collect(hits)
+    if matches:
+        return matches
+    label = brand(domain)
+    queries = [f'"{name}" "{label}" founder']
+    job = executive(role)
+    if job:
+        queries.append(f'"{name}" "{job}" "{label}"')
+    queries.append(f'"{name}" "{domain}" co-founder')
+    seen: set[str] = set()
+    for query in dict.fromkeys(queries):
+        rows = await api.find(trace, query, profiles=True)
+        matches = collect(rows)
+        # Another near-identical search cannot resolve competing profile identities.
+        if matches or trace.calls[-1].status not in {"ok", "empty"}:
+            break
+        # Ignore churn among unrelated search results. Stop when a pivot
+        # repeats the same subject evidence or returns no new leads.
+        relevant = {
+            h.url for h in rows if name.casefold() in (h.title + " " + h.text[:120]).casefold()
+        }
+        if query != queries[0] and not relevant - seen:
+            break
+        seen.update(relevant)
+    return matches
+
+
 async def discover(
     result: Result, api: Tavily, browser: Browser | None, max_pages: int, corroborate_all: bool
 ) -> None:
@@ -203,25 +249,18 @@ async def discover(
     for field, person in targets:
         if person.name in a.profile_candidates or not re.fullmatch(NAME, person.name):
             continue
-        matches = {url: h for h in hits if (url := linkedin(h, person.name, domain))}
-        if not matches:
-            if len(trace.calls) >= DOMAIN_LIMIT:
-                a.notes.append("founder_search_limit")
-                continue
-            profiles = await api.find(trace, f'"{person.name}" "{label}" founder', profiles=True)
-            matches = {url: h for h in profiles if (url := linkedin(h, person.name, domain))}
+        matches = await profile_search(api, trace, person, domain, hits)
         if len(matches) == 1:
             url, h = next(iter(matches.items()))
             # Retain only the identity and employer evidence, not the whole profile.
-            context = re.split(
-                r"(?i)\b(?:recent activity|education|reposted|recommendations|people also viewed)\b",
-                h.text[:650],
-            )[0]
+            context = profile_excerpt(h.text)
             key = cite(trace, field + ".linkedin_candidate", h.model_copy(update={"text": context}))
             person.linkedin_candidate = ProfileCandidate(url=url, source_id=key)
         elif matches:
             a.profile_candidates[person.name] = sorted(matches)
             a.notes.append("ambiguous_external_profile")
+    if "ambiguous_external_profile" in a.notes:
+        a.notes.append("identity_conflict_requires_independent_evidence")
     trace.status = next(
         (c.status for c in trace.calls if c.status not in ("ok", "empty")),
         "matched" if trace.matches else "no_match",
@@ -243,7 +282,7 @@ async def enrich_founders(
         if seconds <= 0:
             trace.status = "deadline"
             return
-        async with asyncio.timeout(min(18, seconds)):
+        async with asyncio.timeout(seconds):
             await discover(result, api, browser, max_pages, corroborate_all)
     except TimeoutError:
         trace.status = "deadline"
