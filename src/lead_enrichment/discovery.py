@@ -1,0 +1,220 @@
+"""Rank public pages using the remaining information gaps."""
+
+import asyncio
+import re
+from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+
+import httpx
+
+from .homepage import on_site, public_host
+
+MAX_XML = 512_000
+IGNORE = re.compile(
+    r"(?:^|/)(?:login|logout|sign-?up|register|auth|customers?|case-studies|integrations|pricing-calculator|partners?|events|docs/api|blog|terms|privacy|legal|investors?|jobs|download|unsubscribe|delete|checkout)(?:/|$)",
+    re.I,
+)
+CATEGORIES = {
+    "team": r"^(?:meet (?:the |our )?|our |the |company |executive |management )?(?:leadership|founders?|management team|executives?|people|team)(?: team)?$",
+    "press": r"^(?:press|press and media|press media|newsroom|media kit)$",
+    "about": r"^(?:about(?: us| [a-z0-9.]+)?|who we are|our story|company|mission)$",
+    "contact": r"^(?:contact|contact us|reach us|get in touch|contacts)$",
+    "sales": r"^(?:contact sales|talk to sales|sales|contact our sales team)$",
+    "support": r"^(?:help|support|help center|customer support|support center)$",
+    "pricing": r"\b(?:pricing|plans)\b",
+    "product": r"\b(?:product|platform|features|solutions|overview)\b",
+    "careers": r"^(?:careers|culture|careers and culture|join us)$",
+}
+ROLE = re.compile(
+    r"\b(?:co[- ]?)?founder(?:s)?\b|\b(?:CEO|CTO|COO|chief executive|chief technology)\b", re.I
+)
+AUDIENCE = re.compile(
+    r"\b(?:built for|designed for|trusted by|developers?|engineers?|teams?|businesses|enterprises|creators?|clinicians?|designers?|marketers?)\b",
+    re.I,
+)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    url: str
+    category: str
+    depth: int
+    origin: str
+
+
+def canonical(base: str, href: str, domain: str) -> str | None:
+    if not href or len(href) > 1000 or any(ch in href for ch in ("\\", "\r", "\n", "\t")):
+        return None
+    try:
+        url = urlsplit(urljoin(base, href.strip()))
+        host = url.hostname or ""
+        if (
+            url.scheme != "https"
+            or not on_site(host, domain)
+            or url.username is not None
+            or url.port not in (None, 443)
+            or not re.fullmatch("[a-z0-9.-]+", host)
+        ):
+            return None
+    except ValueError:
+        return None
+    path = url.path or "/"
+    if (
+        IGNORE.search(path)
+        or re.search(r"\.[a-z0-9]{2,5}$", path, re.I)
+        and not path.lower().endswith((".html", ".htm"))
+    ):
+        return None
+    # Only retain bounded pagination. Discard fragments and tracking/session values.
+    pagination = re.search(r"(?:^|&)page=([2-9])(?:&|$)", url.query)
+    query = f"?page={pagination[1]}" if pagination else ""
+    return f"https://{host}{path}{query}"
+
+
+def identity(url: str) -> str:
+    return url.replace("https://www.", "https://", 1).rstrip("/")
+
+
+def candidate(
+    base: str, href: str, label: str, domain: str, depth: int, origin: str
+) -> Candidate | None:
+    url = canonical(base, href, domain)
+    # A branded funding announcement can carry a first-party founder byline.
+    # Allow only an exact same-site path, with no broad blog access.
+    if not url and origin == "sitemap" and depth == 1:
+        brand = domain.split(".")[0]
+        pattern = rf"https://(?:www\.)?{re.escape(domain)}/blog/{re.escape(brand)}-series-[a-z]/?"
+        if re.fullmatch(pattern, href):
+            return Candidate(href, "announcement", depth, origin)
+    if url is None or depth > 2:
+        return None
+    parsed = urlsplit(url)
+    path = parsed.path.strip("/")
+    tokens = re.sub(r"[_-]+", " ", path.split("/")[-1]).lower()
+    if re.fullmatch(
+        r"(?:en|de|fr|es|ja|pt|ko|zh)(?:-[a-z]{2})?/.*", path, re.I
+    ) and not path.startswith("en/"):
+        return None
+    if len(path.split("/")) > 4:
+        return None
+    for value in (tokens, label.strip().lower()[:70]):
+        for category, pattern in CATEGORIES.items():
+            if re.search(pattern, value):
+                return Candidate(url, category, depth, origin)
+    return None
+
+
+def score(link: Candidate, missing: set[str], seen_kinds: set[str]) -> int:
+    weights = {
+        "team": 100,
+        "announcement": 78,
+        "press": 80,
+        "sales": 58,
+        "about": 90,
+        "contact": 98,
+        "support": 66,
+        "pricing": 54,
+        "product": 55,
+        "careers": 50,
+    }
+    targets = {
+        "team": {"people", "profiles"},
+        "announcement": {"people"},
+        "press": {"people", "profiles"},
+        "sales": {"email"},
+        "about": {"people", "product", "profiles"},
+        "contact": {"email"},
+        "support": {"email"},
+        "pricing": {"audience"},
+        "product": {"product", "audience"},
+        "careers": {"people"},
+    }
+    if link.category == "announcement" and link.category in seen_kinds:
+        return 0
+    if not targets[link.category] & missing:
+        return 0
+    return (
+        weights[link.category]
+        - 12 * (link.category in seen_kinds)
+        - 3 * link.depth
+        - 6 * (link.origin == "sitemap")
+        - 2 * urlsplit(link.url).path.strip("/").count("/")
+    )
+
+
+def sitemap_urls(data: bytes, *, index: bool = False) -> list[str]:
+    if len(data) > MAX_XML:
+        return []
+    try:
+        text = data.decode("utf-8-sig")
+        if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper() or "\x00" in text:
+            return []
+        root = ElementTree.fromstring(text)
+    except (ValueError, ElementTree.ParseError, UnicodeError, LookupError):
+        return []
+    if root.tag.rsplit("}", 1)[-1] != ("sitemapindex" if index else "urlset"):
+        return []
+    path = "{*}sitemap/{*}loc" if index else "{*}url/{*}loc"
+    return [e.text.strip() for e in root.findall(path) if e.text][:2000]
+
+
+async def read_xml(client: httpx.AsyncClient, url: str) -> tuple[str, bytes]:
+    async with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as res:
+        if res.status_code != 200:
+            return f"http_{res.status_code}", b""
+        body = bytearray()
+        async for chunk in res.aiter_bytes(16384):
+            body.extend(chunk)
+            if len(body) > MAX_XML:
+                return "too_large", b""
+        return "ok", bytes(body)
+
+
+def child_maps(parent: str, data: bytes) -> list[str]:
+    """One index level, exact HTTPS origin, at most two non-recursive maps."""
+    origin = urlsplit(parent)
+    choices = []
+    for href in sitemap_urls(data, index=True):
+        try:
+            target = urlsplit(href)
+        except ValueError:
+            continue
+        if (
+            len(href) <= 1000
+            and target.scheme == "https"
+            and target.netloc == origin.netloc
+            and not target.query
+            and not target.fragment
+            and href != parent
+            and target.path.endswith(".xml")
+            and href not in choices
+        ):
+            choices.append(href)
+    return sorted(
+        choices, key=lambda u: not re.search(r"page|company|main", urlsplit(u).path, re.I)
+    )[:2]
+
+
+async def sitemap(base: str) -> tuple[str, list[str]]:
+    url = urljoin(base, "/sitemap.xml")
+    if not await public_host(urlsplit(url).hostname or ""):
+        return "unresolved", []
+    try:
+        async with (
+            asyncio.timeout(6),
+            httpx.AsyncClient(timeout=4, follow_redirects=False, trust_env=False) as client,
+        ):
+            status, data = await read_xml(client, url)
+            if status != "ok":
+                return status, []
+            urls = sitemap_urls(data)
+            if urls:
+                return "ok", urls
+            for child in child_maps(url, data):
+                status, body = await read_xml(client, child)
+                if status == "ok":
+                    urls.extend(sitemap_urls(body))
+            return ("ok" if urls else "empty_or_invalid"), urls[:4000]
+    except (httpx.HTTPError, TimeoutError):
+        return "unavailable", []

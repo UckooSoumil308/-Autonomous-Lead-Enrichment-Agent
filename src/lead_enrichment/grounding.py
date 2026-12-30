@@ -1,0 +1,360 @@
+"""Deterministic evidence checks shared by discovery and final validation."""
+
+import re
+from urllib.parse import urlsplit
+
+from .homepage import EXCLUDED, Homepage, Passage
+
+INSTRUCTION = re.compile(
+    r"\b(?:ignore|disregard|override)\b.{0,60}\binstructions?\b|system prompt", re.I
+)
+NEGATIVE = re.compile(
+    r"\b(?:not(?! only)|no|never|without(?! leaving\b)|cannot|unsupported|excluding)\b|n['’]t\b",
+    re.I,
+)
+OTHER = re.compile(
+    r"\b(?:our customers|client stories|partners|guest speakers|testimonials?|former|ex-CEO)\b",
+    re.I,
+)
+TEAM = re.compile(
+    r"\b(?:team|leaders?|leadership|founders?|management|executives?|our people)\b", re.I
+)
+TITLE = r"(?:(?:co[- ]?)?founder|chief(?: [a-z]+){1,4} officer|C[A-Z]{1,3}O|president|director|head of [\w &-]+|VP)"
+PERSON = r"[A-Z][\w'’.-]+(?: [A-Z][\w'’.-]+){1,3}"
+PAIR = re.compile(rf"(?P<name>{PERSON})[\s,:|–—-]+(?P<title>(?i:{TITLE}))\b")
+STOP = set(
+    (
+        "the and are for from that this their with can they which using its has also through "
+        "does company offers offer provides provide makes make allows allow enables enable "
+        "capability allowing everything including such them into directly"
+    ).split()
+)
+
+
+def named(text: str, name: str) -> bool:
+    return bool(re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text, re.I))
+
+
+def terms(text: str) -> set[str]:
+    return {
+        re.sub(r"iz(?:ing|ation|e)$", "ize", s.removesuffix("s"))
+        for s in re.findall(r"[^\W_]{2,}", text.casefold())
+        if s not in STOP and (len(s) > 2 or s in {"ai", "ml", "hr", "ui", "ux"})
+    }
+
+
+def fragments(text: str) -> list[str]:
+    return re.split(r"(?<=[!?;])\s+|(?<!\b[A-Z]\.)(?<=\.)\s+|\s+(?:but|whereas)\s+", text)
+
+
+def supplement(
+    text: str, missing: set[str], page: Homepage, audience: dict[str, str], label: str | None
+) -> dict[str, str]:
+    """A known audience or an exact phrase can fill a small gap in a strong citation."""
+    additions: dict[str, str] = {}
+    if label and audience and named(text, label) and terms(label) & missing:
+        additions.update(audience)
+        missing = missing - terms(label)
+    phrases = [m[1] for m in re.finditer(r"(?=(\b\w+ +\w+\b))", text)]
+    for word in sorted(missing):
+        # A missing modifier must occur with its noun in a title or relevant section.
+        for phrase in phrases:
+            if word not in terms(phrase.split()[0]):
+                continue
+            for key, p in page.passages.items():
+                headline = p.section in {"Page title", "Description", "Organization description"}
+                if not headline and not (terms(p.section) & terms(phrase)):
+                    continue
+                if INSTRUCTION.search(p.text) or EXCLUDED.search(p.section):
+                    continue
+                if named(p.text, phrase) and not NEGATIVE.search(p.text):
+                    additions[key] = p.text
+                    break
+            else:
+                continue
+            break
+    covered: set[str] = set().union(*(terms(q) for q in additions.values())) if additions else set()
+    return additions if missing <= covered else {}
+
+
+def support(
+    text: str | None,
+    ids: list[str],
+    page: Homepage,
+    *,
+    audience: bool = False,
+    audience_refs: dict[str, str] | None = None,
+    label: str | None = None,
+) -> dict[str, str]:
+    """Keep verbatim supporting windows. Word overlap alone cannot prove entailment."""
+    if (
+        not text
+        or len(text) > 400
+        or not ids
+        or any(i not in page.passages for i in ids)
+        or re.search(r"https?://|@|<[^>]+>", text, re.I)
+        or INSTRUCTION.search(text)
+    ):
+        return {}
+    brand = (urlsplit(page.url).hostname or "").removeprefix("www.").split(".")[0]
+    required = terms(text) - terms(brand)
+    numbers = set(re.findall(r"\d+(?:\.\d+)?%?", text))
+    negative = bool(NEGATIVE.search(text))
+    matched: dict[str, str] = {}
+    repaired: dict[str, str] = {}
+    windows: dict[str, list[tuple[str, set[str]]]] = {}
+    conflicting = False
+    for key in dict.fromkeys(ids):
+        p = page.passages[key]
+        if INSTRUCTION.search(p.text) or EXCLUDED.search(p.section):
+            continue
+        parts = fragments(p.text)
+        if audience:
+            for part in parts:
+                if named(part, text) and not NEGATIVE.search(part):
+                    matched[key] = part
+                    break
+            continue
+        if not required:
+            continue
+        # Keep adjacent sentences only if they have the same polarity.
+        for start, part in enumerate(parts):
+            if bool(NEGATIVE.search(part)) != negative:
+                # Reject a positive claim contradicted by another cited sentence.
+                if not negative and len(required) >= 2 and required <= terms(part):
+                    conflicting = True
+                continue
+            window = part
+            for other in parts[start + 1 : start + 3]:
+                if bool(NEGATIVE.search(other)) != negative or window + " " + other not in p.text:
+                    break
+                window += " " + other
+            available = terms(window)
+            if not numbers <= set(re.findall(r"\d+(?:\.\d+)?%?", window)):
+                continue
+            if not negative and not numbers and len(required & available) >= 4:
+                windows.setdefault(key, []).append((window, available))
+            missing = required - available
+            if not missing:
+                if key not in matched or len(window) < len(matched[key]):
+                    matched[key] = window
+            elif (
+                not negative
+                and len(missing) <= 3
+                and len(missing) * 3 <= len(required)
+                and len(required - missing) >= 4
+                and not repaired
+            ):
+                extra = supplement(text, missing, page, audience_refs or {}, label)
+                if extra and key not in extra:
+                    repaired = {key: window, **extra}
+    if conflicting:
+        return {}
+    if matched or repaired or len(windows) < 2 or not text:
+        return matched or repaired
+    return paired_support(text, windows, brand)
+
+
+def paired_support(
+    text: str, windows: dict[str, list[tuple[str, set[str]]]], brand: str
+) -> dict[str, str]:
+    """Accept two separately supported clauses, never an unordered union of keywords."""
+    for join in re.finditer(
+        r"\b(?:with|including|and|providing|offering|features?|such as)\b", text, re.I
+    ):
+        left = terms(text[: join.start()]) - terms(brand)
+        right = terms(text[join.end() :]) - terms(brand)
+        if min(len(left), len(right)) < 4:
+            continue
+        first = {
+            key: quote
+            for key, choices in windows.items()
+            for quote, available in choices
+            if left <= available
+        }
+        second = {
+            key: quote
+            for key, choices in windows.items()
+            for quote, available in choices
+            if right <= available
+        }
+        for a, q in first.items():
+            for b, r in second.items():
+                if a != b:
+                    return {a: q, b: r}
+    return {}
+
+
+def role_near_name(text: str, name: str, role: str) -> bool:
+    n, r = re.escape(name), re.escape(role)
+    sep = r"[\s,:()\-\u2013\u2014|]*(?:(?:is|as|our|the|a)\s+){0,3}"
+    if re.search(rf"(?<!\w){n}{sep}{r}(?!\w)", text, re.I):
+        return True
+    if re.search(rf"(?<!\w){n}{sep}(?:{TITLE})\b", text, re.I):
+        return False
+    return bool(re.search(rf"(?<!\w){r}{sep}{n}(?!\w)", text, re.I))
+
+
+def affiliated(p: Passage, name: str, role: str, url: str) -> bool:
+    if p.kind == "json_ld_founder":
+        return p.text == f"{name}, Founder" and role == "Founder"
+    if not (
+        2 <= len(name.split()) <= 5
+        and len(name) <= 100
+        and re.fullmatch(r"[\w .’'\-]+", name)
+        and len(role) <= 100
+        and re.fullmatch(rf"{TITLE}(?: (?:of )?[\w &-]+)?(?:/(?:co[- ]?)?founder)?", role, re.I)
+        and role_near_name(p.text, name, role)
+    ):
+        return False
+    context = p.section + " " + p.text
+    if EXCLUDED.search(context) or OTHER.search(context) or INSTRUCTION.search(context):
+        return False
+    location = urlsplit(url)
+    brand = (location.hostname or "").removeprefix("www.").split(".")[0]
+    team = TEAM.search(p.section) or TEAM.search(location.path)
+    for sentence in fragments(p.text):
+        if not role_near_name(sentence, name, role) or NEGATIVE.search(sentence):
+            continue
+        if re.search(r'["“”]', sentence):
+            continue
+        company = re.search(
+            r"\b(?:CEO|CTO|COO|CFO|president|founder|director|officer)\s+(?:of|at)\s+([\w.-]+)|\bat\s+([\w.-]+)",
+            sentence,
+            re.I,
+        )
+        if company:
+            employer = (company[1] or company[2]).rstrip(".").casefold()
+            return employer in {brand, location.hostname}
+        if team:
+            return True
+    return False
+
+
+def leader_names(page: Homepage) -> set[str]:
+    """Conservative retrieval hints. Only verified_people publishes a leader."""
+    names = set()
+    for p in page.passages.values():
+        if p.kind == "json_ld_founder":
+            names.add(p.text.removesuffix(", Founder"))
+        else:
+            for match in PAIR.finditer(p.text):
+                if affiliated(p, match["name"], match["title"], page.url):
+                    names.add(match["name"])
+    return names
+
+
+def profile_matches(name: str, names: set[str], profiles: dict[str, str]) -> list[str]:
+    return [
+        url
+        for url, near in profiles.items()
+        if named(near, name)
+        and {n.casefold() for n in names if n and named(near, n)} == {name.casefold()}
+        and not EXCLUDED.search(near)
+        and not OTHER.search(near)
+    ]
+
+
+# Resolve secondary segments only when there is a direct, citable user class.
+USER_GROUP = re.compile(
+    r"\b(?:for|registered)\s+((?:(?:software|backend|frontend|data|product|engineering|sales|marketing|small|large) ){0,2}"
+    r"(?:developers|engineers|designers|creators|marketers|teams|clinicians|businesses|enterprises))\b",
+    re.I,
+)
+SEGMENT = re.compile(
+    r"\b(?:enterprise[- ]ready|enterprise plan|fortune \d+|pricing|careers|jobs|hiring)\b", re.I
+)
+
+
+def primary_audience(page: Homepage, quotes: dict[str, str]) -> tuple[str, dict[str, str]] | None:
+    """Prefer an explicit product audience over a tier or a recruiting slogan."""
+    if any(
+        not SEGMENT.search(" ".join([page.sources.get(i, ""), page.passages[i].section, q]))
+        for i, q in quotes.items()
+    ):
+        return None
+    ranked: dict[int, dict[str, tuple[str, str]]] = {}
+    for key, p in page.passages.items():
+        url = page.sources.get(key, page.url)
+        if SEGMENT.search(url + " " + p.section) or EXCLUDED.search(p.section):
+            continue
+        headline = url == page.url and p.section in {
+            "Description",
+            "Page title",
+            "Organization description",
+        }
+        for part in fragments(p.text):
+            if NEGATIVE.search(part) or INSTRUCTION.search(part):
+                continue
+            for match in USER_GROUP.finditer(part):
+                registered = match[0].casefold().startswith("registered ")
+                if registered or headline:
+                    ranked.setdefault(int(registered), {})[match[1].casefold()] = (key, part)
+    if ranked:
+        labels = ranked[min(ranked)]
+        if len(labels) == 1:
+            label, (key, quote) = next(iter(labels.items()))
+            return label, {key: quote}
+    return None
+
+
+def audience_context(page: Homepage, label: str, quotes: dict[str, str]) -> str:
+    """Qualify a broad user group with an exact task from product metadata."""
+    label = re.sub(r"^registered (?=developers$)", "", label, flags=re.I)
+    if not re.fullmatch(r"developers|engineers|designers|marketers|creators", label, re.I):
+        return label
+    options = []
+    for key, p in page.passages.items():
+        if page.sources.get(key, page.url) != page.url or p.section not in {
+            "Description",
+            "Organization description",
+            "Page title",
+        }:
+            continue
+        if any(rule.search(p.text) for rule in (INSTRUCTION, NEGATIVE, OTHER, SEGMENT, EXCLUDED)):
+            continue
+        for part in fragments(p.text):
+            if re.search(r"https?://|@|[<>]", part):
+                continue
+            direct = re.search(
+                rf"\bfor ({re.escape(label)} (?:creating|building|designing|managing|developing) [\w -]{{3,68}})[.!]?$",
+                part,
+                re.I,
+            )
+            if direct:
+                options.append((0, key, part, direct[1]))
+            task = re.match(r"Build ([\w -]{3,62})(?:,|[.!]?$)", part)
+            purpose = re.search(
+                r"\b(?:platform|tools?|software) for ([\w -]{3,50}(?:development|testing|automation|management|analytics))[.!]?$",
+                part,
+                re.I,
+            )
+            if task and len(task[1].split()) >= 2:
+                options.append((1, key, part, label + " building " + task[1]))
+            elif purpose:
+                options.append((2, key, part, label + " working on " + purpose[1]))
+    if options:
+        _, key, part, description = min(options)
+        quotes[key] = page.passages[key].text if key in quotes else part
+        return description
+    return label
+
+
+def executive_title(name: str, domain: str, text: str) -> str | None:
+    """Accept only a joint title tied to both the person and the target."""
+    brand = re.escape(domain.split(".")[0])
+    person = rf"(?<!\w){re.escape(name)}[ ,|–—-]+"
+    role = r"((?:co[- ]?)?founder (?:&|and) C[A-Z]O|C[A-Z]O (?:&|and) (?:co[- ]?)?founder)"
+    for part in fragments(text):
+        if any(p.search(part) for p in (INSTRUCTION, NEGATIVE, OTHER, EXCLUDED)) or re.search(
+            r'\b(?:former|previously|then|ex|guest)\b|["“”]', part, re.I
+        ):
+            continue
+        for suffix in (
+            rf"{role} (?:at|of|@) {brand}(?=[,.;!]|$)",
+            rf"{brand}['’]s {role}(?=[,.;!]|$)",
+        ):
+            match = re.search(person + suffix, part, re.I)
+            if match:
+                return match[1]
+    return None
