@@ -1,0 +1,38 @@
+{
+  "domain": "stripe.com",
+  "status": "complete",
+  "company_overview": "Stripe is a financial services platform. Stripe helps all types of businesses accept payments, build flexible billing models and manage money movement.",
+  "target_audience": "all types of businesses that accept payments",
+  "contact_emails": [
+    "media@stripe.com"
+  ],
+  "key_leadership": [
+    {
+      "name": "Patrick Collison",
+      "role": "Co-founder and CEO",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    },
+    {
+      "name": "John Collison",
+      "role": "Co-founder and President",
+      "linkedin_url": null,
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/johnbcollison",
+        "status": "probable",
+        "source_id": "S1"
+      }
+    }
+  ],
+  "founder_candidates": [],
+  "confidence_score": 0.805,
+  "usage": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_tokens": 2511,
+    "completion_tokens": 258,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 0,
+    "tavily_reserved": 0
+  }
+}

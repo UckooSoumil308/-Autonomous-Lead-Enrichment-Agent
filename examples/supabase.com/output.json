@@ -1,0 +1,51 @@
+{
+  "domain": "supabase.com",
+  "status": "complete",
+  "company_overview": "Supabase offers a Postgres development platform with database, authentication, instant APIs, realtime, functions, storage and vector embeddings. Supabase adds user sign ups and logins, securing your data with Row Level Security.",
+  "target_audience": "developers building production-grade applications with a Postgres database",
+  "contact_emails": [
+    "abuse@supabase.com",
+    "help-events@supabase.com",
+    "legal@supabase.com",
+    "privacy@supabase.com",
+    "security@supabase.com"
+  ],
+  "key_leadership": [
+    {
+      "name": "Paul Copplestone",
+      "role": "CEO and Co-Founder",
+      "linkedin_url": null,
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/paulcopplestone",
+        "status": "probable",
+        "source_id": "S3"
+      }
+    }
+  ],
+  "founder_candidates": [
+    {
+      "name": "Ant Wilson",
+      "role": "Founder",
+      "status": "corroborated_external",
+      "source_ids": [
+        "S1",
+        "S2"
+      ],
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/ant-wilson-46179937",
+        "status": "probable",
+        "source_id": "S4"
+      }
+    }
+  ],
+  "confidence_score": 0.855,
+  "usage": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_tokens": 2130,
+    "completion_tokens": 359,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 0,
+    "tavily_reserved": 0
+  }
+}

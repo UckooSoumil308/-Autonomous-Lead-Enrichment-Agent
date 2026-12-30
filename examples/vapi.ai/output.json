@@ -1,0 +1,42 @@
+{
+  "domain": "vapi.ai",
+  "status": "complete",
+  "company_overview": "Vapi offers voice AI agents for developers. Vapi builds, tests, and deploys advanced voice AI agents in minutes.",
+  "target_audience": "developers creating conversational voice AI",
+  "contact_emails": [
+    "support@vapi.ai"
+  ],
+  "key_leadership": [
+    {
+      "name": "Jordan Dearsley",
+      "role": "Founder & CEO",
+      "linkedin_url": null,
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/jordandearsley",
+        "status": "probable",
+        "source_id": "S4"
+      }
+    },
+    {
+      "name": "Nikhil Gupta",
+      "role": "Founder & CTO",
+      "linkedin_url": null,
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/nikhilro",
+        "status": "probable",
+        "source_id": "S5"
+      }
+    }
+  ],
+  "founder_candidates": [],
+  "confidence_score": 0.875,
+  "usage": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_tokens": 2459,
+    "completion_tokens": 276,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 0,
+    "tavily_reserved": 0
+  }
+}

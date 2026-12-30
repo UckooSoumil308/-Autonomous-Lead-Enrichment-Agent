@@ -1,0 +1,41 @@
+{
+  "domain": "postman.com",
+  "status": "complete",
+  "company_overview": "Postman is a collaboration platform for API development. Postman equips agents with pre-built skills that allow them to run collections, tests, and API workflows directly from the editor.",
+  "target_audience": "developers working on API development",
+  "contact_emails": [
+    "info-jp@postman.com",
+    "info@postman.com"
+  ],
+  "key_leadership": [
+    {
+      "name": "Abhinav Asthana",
+      "role": "CEO and co-founder",
+      "linkedin_url": "https://www.linkedin.com/in/abhinavasthana",
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Ankit Sobti",
+      "role": "Founder",
+      "linkedin_url": "https://www.linkedin.com/in/ankit-sobti",
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Abhijit Kane",
+      "role": "Founder",
+      "linkedin_url": "https://in.linkedin.com/in/abhijitkane",
+      "linkedin_candidate": null
+    }
+  ],
+  "founder_candidates": [],
+  "confidence_score": 0.955,
+  "usage": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_tokens": 2187,
+    "completion_tokens": 148,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 0,
+    "tavily_reserved": 0
+  }
+}

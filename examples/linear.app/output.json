@@ -1,0 +1,54 @@
+{
+  "domain": "linear.app",
+  "status": "complete",
+  "company_overview": "Linear is a product development system for teams and agents. Linear’s beta Review Agent automatically reviews changes against the original intent and work behind them.",
+  "target_audience": "teams and agents working on product development",
+  "contact_emails": [
+    "hello@linear.app"
+  ],
+  "key_leadership": [
+    {
+      "name": "Karri Saarinen",
+      "role": "Co-founder, CEO",
+      "linkedin_url": null,
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/karrisaarinen",
+        "status": "probable",
+        "source_id": "S1"
+      }
+    },
+    {
+      "name": "Jori Lallo",
+      "role": "Co-founder, CPO",
+      "linkedin_url": null,
+      "linkedin_candidate": {
+        "url": "https://www.linkedin.com/in/jorilallo",
+        "status": "probable",
+        "source_id": "S2"
+      }
+    },
+    {
+      "name": "Tuomas Artman",
+      "role": "Co-founder, CTO",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Cristina Cordova",
+      "role": "COO",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    }
+  ],
+  "founder_candidates": [],
+  "confidence_score": 0.775,
+  "usage": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_tokens": 2044,
+    "completion_tokens": 223,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 0,
+    "tavily_reserved": 0
+  }
+}

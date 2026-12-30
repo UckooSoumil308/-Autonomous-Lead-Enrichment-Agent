@@ -90,9 +90,16 @@ Each run replaces **output.json** and **diagnostics.json** in its destination. U
 
 | Sample domain | Public emails | Verified founders | External founder candidates | LinkedIn links | Confidence |
 | --- | ---: | ---: | ---: | --- | ---: |
-| postman.com | 2 | 3 | 0 | 3 verified | 0.955 |
-| supabase.com | 5 | 1 | 1 | 2 probable | 0.855 |
-| vapi.ai | 1 | 2 | 0 | 2 probable | 0.875 |
+| [postman.com](examples/postman.com/output.json) | 2 | 3 | 0 | 3 verified | 0.955 |
+| [supabase.com](examples/supabase.com/output.json) | 5 | 1 | 1 | 2 probable | 0.855 |
+| [vapi.ai](examples/vapi.ai/output.json) | 1 | 2 | 0 | 2 probable | 0.875 |
+
+### More company examples
+
+The three profiles above match the [assessment batch](examples/output.json). Two additional runs show how the agent handles different types of leadership evidence.
+
+- [Stripe](examples/stripe.com/output.json) shows both co-founders and their executive titles. John Collison has a probable LinkedIn match. Patrick Collison?s link remains empty because two profiles matched.
+- [Linear](examples/linear.app/output.json) shows three co-founders and a COO extracted from a team page. Two founders have probable LinkedIn matches.
 
 **How to check a claim.** For a batch, find the domain under `diagnostics.json` → `results`. Look up `key_leadership[0]` in `field_evidence`. Use its ID in `source.passages` to read the text and in `source.sources` to find the URL. Evidence IDs belong to one domain and run.
 
