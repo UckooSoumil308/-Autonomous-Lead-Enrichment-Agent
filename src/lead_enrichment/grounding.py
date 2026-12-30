@@ -195,7 +195,23 @@ def role_near_name(text: str, name: str, role: str) -> bool:
     return bool(re.search(rf"(?<!\w){r}{sep}{n}(?!\w)", text, re.I))
 
 
+def team_founders(p: Passage, domain: str) -> list[tuple[str, str]]:
+    """Only read adjacent name/title pairs from an explicitly branded team roster."""
+    brand = re.escape(domain.split(".")[0])
+    if not re.fullmatch(
+        rf"(?:meet )?(?:the )?(?:team behind {brand}|{brand} team)", p.section, re.I
+    ):
+        return []
+    if any(rule.search(p.text) for rule in (NEGATIVE, INSTRUCTION, EXCLUDED, OTHER)):
+        return []
+    pattern = r"(?<![\w-])([A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+){1,2}) ((?:Co-)?[Ff]ounder, (?:C[A-Z]O|President))(?=$|[.,;]| [A-Z])"
+    return [(m[1], m[2]) for m in re.finditer(pattern, p.text) if not m[1].split()[0].isupper()]
+
+
 def affiliated(p: Passage, name: str, role: str, url: str) -> bool:
+    host = (urlsplit(url).hostname or "").removeprefix("www.")
+    if (name, role) in team_founders(p, host):
+        return True
     if p.kind == "json_ld_founder":
         return p.text == f"{name}, Founder" and role == "Founder"
     if not (
@@ -298,8 +314,81 @@ def primary_audience(page: Homepage, quotes: dict[str, str]) -> tuple[str, dict[
     return None
 
 
+BROAD_BUSINESS = re.compile(
+    r"(?:(?:all types of |all )?(?:businesses|companies|organizations)(?: of (?:all|any) sizes?)?)",
+    re.I,
+)
+
+
+def business_task(page: Homepage, label: str, quotes: dict[str, str]) -> str:
+    """Bind a business audience to the actual task in the same product sentence."""
+    for key, p in page.passages.items():
+        if page.sources.get(key, page.url) != page.url or p.section not in {
+            "Description",
+            "Organization description",
+        }:
+            continue
+        if any(rule.search(p.text) for rule in (NEGATIVE, INSTRUCTION, OTHER, EXCLUDED, SEGMENT)):
+            continue
+        task = re.search(
+            r"\b(?:helps?|enables?|allows?) (?:all types of |all )?(businesses|companies|organizations)(?: of all sizes)? (?:to )?((?:accept|manage|build|process|track|sell|automate|create|collect|send|deliver) [\w -]{2,45})(?:,|\.|$)",
+            p.text,
+            re.I,
+        )
+        if task and re.search(rf"\b{task[1]}\b", label, re.I):
+            quotes[key] = p.text
+            return f"{label} that {task[2]}"
+    return label
+
+
+def founder_card(page: Homepage, name: str, key: str) -> str | None:
+    """Require a known organization founder plus a standalone named leadership card."""
+    item = page.passages[key]
+    url = page.sources.get(key, page.url)
+    if item.section.casefold() != name.casefold() or not re.search(
+        r"/(?:newsroom|leadership|team|company|about)(?:/|$)", urlsplit(url).path, re.I
+    ):
+        return None
+    if re.search(
+        r"/(?:customers?|investors?|partners?|speakers?|guest|testimonials?)(?:/|$)",
+        urlsplit(url).path,
+        re.I,
+    ):
+        return None
+    if not any(
+        p.kind == "json_ld_founder" and p.text == f"{name}, Founder" for p in page.passages.values()
+    ):
+        return None
+    match = re.fullmatch(
+        re.escape(name)
+        + r"[ ,:|–—-]+((?:co[- ]?)?founder (?:and|&) (?:CEO|CTO|CFO|COO|President))",
+        item.text,
+        re.I,
+    )
+    return match[1] if match else None
+
+
 def audience_context(page: Homepage, label: str, quotes: dict[str, str]) -> str:
     """Qualify a broad user group with an exact task from product metadata."""
+    if re.fullmatch(r"teams(?: and agents)?", label, re.I):
+        for key, p in page.passages.items():
+            if (
+                p.section not in {"Description", "Organization description"}
+                or page.sources.get(key, page.url) != page.url
+            ):
+                continue
+            if any(rule.search(p.text) for rule in (NEGATIVE, INSTRUCTION, EXCLUDED, OTHER)):
+                continue
+            task = re.search(
+                rf"\b(?:is|offers) (?:the|a) ([\w -]{{2,40}}(?:development|design|management|testing)) (?:system|tool|platform) for {re.escape(label)}[.!]",
+                p.text,
+                re.I,
+            )
+            if task:
+                quotes[key] = p.text
+                return label + " working on " + task[1]
+    if BROAD_BUSINESS.fullmatch(label):
+        return business_task(page, label, quotes)
     label = re.sub(r"^registered (?=developers$)", "", label, flags=re.I)
     if not re.fullmatch(r"developers|engineers|designers|marketers|creators", label, re.I):
         return label
