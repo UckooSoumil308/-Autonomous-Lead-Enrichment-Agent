@@ -4,7 +4,7 @@ Turn public company domains into JSON profiles with a two-sentence overview, tar
 
 **The LLM interprets information, while Python controls execution, verification, resource consumption and final acceptance.**
 
-[View the sample output](examples/output.json) · [Review the email sources](docs/EMAIL-AUDIT.md) · [See repeatability results](docs/PHASE6.6.md)
+[View the sample output](examples/output.json) · [Review the email sources](docs/EMAIL-AUDIT.md) · [See repeatability results](docs/PHASE6.6.md) · [Review recovery tests](docs/PHASE6.7.md) · [See field verification results](docs/PHASE6.8.md)
 
 ## Quick start
 
@@ -139,8 +139,8 @@ The three profiles above match the [assessment batch](examples/output.json). Two
 
 1. **Discover.** Playwright renders the homepage in an isolated browser context. Python reads organization JSON-LD, visible text and links, then ranks pages against missing fields. The crawler can consult a sitemap and follow bounded pagination.
 2. **Select evidence.** Deduplication and per-field selection keep product descriptions from crowding out leadership evidence. The model receives up to 28 passages targeting 2,800 estimated evidence tokens. Raw HTML stays out of the prompt.
-3. **Extract and validate.** The model returns schema-constrained fields. Python checks Pydantic types, citations, wording and repeated sentences. It can recover a supported audience or feature, request a targeted summary repair and validate a metadata fallback.
-4. **Resolve identities.** Tavily can locate overlooked official pages or missing profiles. The agent checks employer and role, filters duplicated sources and withholds ambiguous matches. It does not browse LinkedIn profiles directly.
+3. **Extract and validate.** The model returns schema-constrained fields. Python checks Pydantic types, citations, wording and repeated sentences. It keeps supported sentences, checks product descriptions for missing facts and allows one targeted repair per extraction attempt. A missing overview takes priority over a missing audience. When equally ranked leadership links compete, the model can select a page ID once per site. Python owns the URL, page budget and fallback order.
+4. **Resolve identities.** Tavily can locate overlooked official pages or missing profiles. The agent checks employer and role, filters duplicated sources and withholds ambiguous matches. It does not browse LinkedIn profiles directly. When an initial lookup leaves gaps, the agent can recheck filtered passages, look up a founder on the official site or seek independent evidence for competing identities. A failed Groq overview repair can trigger one additional validated Cloudflare pass in auto mode.
 5. **Export.** Each job has a 60-second deadline after admission. A blocked site or provider failure can yield a partial record while other jobs continue. The audit retains timings, rejected claims and provider attempts.
 
 The crawler has a two-level link limit and a 32-second initial crawl budget. It can miss information behind access challenges, unusual navigation or dynamically loaded lists. Use trusted public company domains. Browser request filtering provides limited protection and does not isolate the process from the network.
@@ -158,6 +158,12 @@ Tavily reuses successful searches for seven days. Adaptive mode has no fixed per
 | Earlier cold search benchmark with a six-credit cap | 25.633 s | 6 | 2 complete, 1 partial |
 
 These are individual measurements with live browsing and model calls. A fresh checkout starts with an empty search cache. The earlier cold run used a different search policy, so these timings cannot isolate the effect of caching. See the [repeatability report](docs/PHASE6.6.md) and [adaptive search evaluation](docs/PHASE6.5.md).
+
+## Reading the evidence
+
+In `diagnostics.json`, inspect `execution_status` for operational failures and `data_completeness` for missing or uncertain fields. Use `field_basis` to find each field's sources, excerpts, verification level and decision reason. The `decisions` list records targeted follow-ups. A published email is evidence of publication only. Probable profiles stay separate from verified URLs.
+
+The [Phase 6.8 evaluation](docs/PHASE6.8.md) verified all seven reference founders on two runs. The samples in `examples/` are earlier snapshots.
 
 ## Tests and evaluation
 
