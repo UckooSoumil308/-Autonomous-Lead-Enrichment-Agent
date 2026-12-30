@@ -1,0 +1,136 @@
+[
+  {
+    "domain": "postman.com",
+    "status": "complete",
+    "company_overview": "Postman is a collaboration platform for API development. Postman equips agents with pre-built skills that allow them to run collections, tests, and API workflows directly from the editor.",
+    "target_audience": "developers working on API development",
+    "contact_emails": [
+      "info-jp@postman.com",
+      "info@postman.com"
+    ],
+    "key_leadership": [
+      {
+        "name": "Abhinav Asthana",
+        "role": "CEO and co-founder",
+        "linkedin_url": "https://www.linkedin.com/in/abhinavasthana",
+        "linkedin_candidate": null
+      },
+      {
+        "name": "Ankit Sobti",
+        "role": "Founder",
+        "linkedin_url": "https://www.linkedin.com/in/ankit-sobti",
+        "linkedin_candidate": null
+      },
+      {
+        "name": "Abhijit Kane",
+        "role": "Founder",
+        "linkedin_url": "https://in.linkedin.com/in/abhijitkane",
+        "linkedin_candidate": null
+      }
+    ],
+    "founder_candidates": [],
+    "confidence_score": 0.955,
+    "usage": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 2187,
+      "completion_tokens": 148,
+      "estimated_cost_usd": 0.0,
+      "tavily_credits": 0,
+      "tavily_reserved": 0
+    }
+  },
+  {
+    "domain": "supabase.com",
+    "status": "complete",
+    "company_overview": "Supabase offers a Postgres development platform with database, authentication, instant APIs, realtime, functions, storage and vector embeddings. Supabase adds user sign ups and logins, securing your data with Row Level Security.",
+    "target_audience": "developers building production-grade applications with a Postgres database",
+    "contact_emails": [
+      "abuse@supabase.com",
+      "help-events@supabase.com",
+      "legal@supabase.com",
+      "privacy@supabase.com",
+      "security@supabase.com"
+    ],
+    "key_leadership": [
+      {
+        "name": "Paul Copplestone",
+        "role": "CEO and Co-Founder",
+        "linkedin_url": null,
+        "linkedin_candidate": {
+          "url": "https://www.linkedin.com/in/paulcopplestone",
+          "status": "probable",
+          "source_id": "S3"
+        }
+      }
+    ],
+    "founder_candidates": [
+      {
+        "name": "Ant Wilson",
+        "role": "Founder",
+        "status": "corroborated_external",
+        "source_ids": [
+          "S1",
+          "S2"
+        ],
+        "linkedin_candidate": {
+          "url": "https://www.linkedin.com/in/ant-wilson-46179937",
+          "status": "probable",
+          "source_id": "S4"
+        }
+      }
+    ],
+    "confidence_score": 0.855,
+    "usage": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 2130,
+      "completion_tokens": 359,
+      "estimated_cost_usd": 0.0,
+      "tavily_credits": 0,
+      "tavily_reserved": 0
+    }
+  },
+  {
+    "domain": "vapi.ai",
+    "status": "complete",
+    "company_overview": "Vapi offers voice AI agents for developers. Vapi builds, tests, and deploys advanced voice AI agents in minutes.",
+    "target_audience": "developers creating conversational voice AI",
+    "contact_emails": [
+      "support@vapi.ai"
+    ],
+    "key_leadership": [
+      {
+        "name": "Jordan Dearsley",
+        "role": "Founder & CEO",
+        "linkedin_url": null,
+        "linkedin_candidate": {
+          "url": "https://www.linkedin.com/in/jordandearsley",
+          "status": "probable",
+          "source_id": "S4"
+        }
+      },
+      {
+        "name": "Nikhil Gupta",
+        "role": "Founder & CTO",
+        "linkedin_url": null,
+        "linkedin_candidate": {
+          "url": "https://www.linkedin.com/in/nikhilro",
+          "status": "probable",
+          "source_id": "S5"
+        }
+      }
+    ],
+    "founder_candidates": [],
+    "confidence_score": 0.875,
+    "usage": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 2459,
+      "completion_tokens": 276,
+      "estimated_cost_usd": 0.0,
+      "tavily_credits": 0,
+      "tavily_reserved": 0
+    }
+  }
+]
