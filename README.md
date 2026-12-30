@@ -128,7 +128,17 @@ $py = ".\.venv\Scripts\python.exe"
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-For pip, create a Python 3.12 virtual environment and run `python -m pip install -e .` in it, then install Chromium as above. Use uv for the pinned test and development environment. The current workstation keeps uv, Python and Chromium under the ignored .tools directory. For a new checkout Playwright uses its normal browser location.
+For pip, run these commands from the project root in PowerShell. The [requirements.txt](requirements.txt) file includes the editable project and pinned runtime and development packages exported from uv.lock.
+
+```powershell
+py -3.12 -m venv .venv
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -r requirements.txt
+& $py -m playwright install chromium --only-shell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+The current workstation keeps uv, Python and Chromium under the ignored .tools directory. For a new checkout Playwright uses its normal browser location.
 
 ## Credentials and cost
 
