@@ -215,7 +215,8 @@ def test_batch_cli_partial_order_isolation_and_deduplication(monkeypatch, tmp_pa
     contexts = []
     active = peak = 0
 
-    async def fake_collect(context, domain, limit):
+    async def fake_collect(context, domain, limit, choose, reserve=False):
+        assert callable(choose)
         nonlocal active, peak
         assert limit == 2
         contexts.append(context)

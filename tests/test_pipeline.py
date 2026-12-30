@@ -170,7 +170,7 @@ def test_forbid_unrequested_provider_fields():
 
 
 def test_cli_page_failure(monkeypatch, tmp_path):
-    async def fail(domain, max_pages):
+    async def fail(domain, max_pages, choose=None, reserve=False):
         raise homepage.PageFailure("blocked")
 
     monkeypatch.setattr(cli, "crawl", fail)
