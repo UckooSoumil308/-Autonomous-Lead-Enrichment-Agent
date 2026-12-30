@@ -8,12 +8,13 @@ from typing import Literal
 
 import httpx
 
-from .extraction import Result, assemble, extract, total_tokens
+from .basis import Decision
+from .extraction import Extraction, Result, assemble, extract, repair_overview, total_tokens
 from .homepage import Homepage
 from .providers import Provider, Settings
 
 Mode = Literal["auto", "groq", "cloudflare"]
-PERMANENT = {"unauthorized", "denied", "not_found"}
+PERMANENT = {"quota", "unauthorized", "denied", "not_found"}
 SWITCH_ONLY = {"truncated", "invalid_contract"}
 MAX_BACKOFF = 3.0
 
@@ -63,6 +64,69 @@ class Scheduler:
             return "cooldown"
         return None
 
+    async def escalate(self, result: Result, page: Homepage, deadline: float | None) -> None:
+        """Try only a failed overview on the alternate provider, never replace accepted fields."""
+        a, p = result.audit, result.profile
+        gate = self.gates.get("cloudflare")
+        if (
+            not gate
+            or gate.lock.locked()
+            or self.unavailable("cloudflare")
+            or p.usage.provider != "groq"
+            or a.provider_status != "ok"
+            or p.company_overview
+            or "overview_repair_unsuccessful" not in a.notes
+            or len(a.model_calls) < 2
+            or a.model_calls[-1]["status"] not in {"ok", "invalid_contract", "truncated"}
+        ):
+            return
+        seconds = (
+            8.0 if deadline is None else min(8.0, deadline - asyncio.get_running_loop().time() - 2)
+        )
+        if seconds < 1:
+            return
+        async with gate.lock:
+            start = perf_counter()
+            try:
+                async with asyncio.timeout(seconds):
+                    info, change = await repair_overview(
+                        self.client, p.domain, page, "cloudflare", self.cfg, ["first", "second"]
+                    )
+            except TimeoutError:
+                info, change = {"provider": "cloudflare", "status": "timeout"}, {}
+            if info["status"] == "no_product_passages":
+                return
+            gate.observe(info)
+            a.timings_ms["provider"] = a.timings_ms.get("provider", 0) + round(
+                1000 * (perf_counter() - start)
+            )
+            a.model_calls.append({**info, "stage": "overview_escalation"})
+            decision = Decision(
+                field="company_overview", action="alternate_provider", outcome="unsupported"
+            )
+            a.decisions.append(decision)
+            if not change:
+                decision.outcome = str(info["status"])
+                p.usage.estimated_cost_usd = None
+                return
+            draft = Extraction.model_validate(
+                {**change, "audience": None, "audience_ids": [], "leaders": []}
+            )
+            checked = assemble(p.domain, page, "cloudflare", info, draft)
+            if not checked.profile.company_overview:
+                return
+            p.company_overview = checked.profile.company_overview
+            for path in ("company_overview.first", "company_overview.second"):
+                a.field_evidence[path] = checked.audit.field_evidence[path]
+                a.supporting_quotes[path] = checked.audit.supporting_quotes[path]
+            a.score_points["overview"] = checked.audit.score_points["overview"]
+            a.coverage_points["overview"] = checked.audit.coverage_points["overview"]
+            p.confidence_score = round(sum(a.score_points.values()) / 100, 4)
+            a.warnings.remove("missing_or_unsupported_overview")
+            a.rejected_sentences.clear()
+            decision.outcome = "verified"
+            p.status = "partial" if a.warnings else "complete"
+
     async def enrich(self, domain: str, page: Homepage, deadline: float | None = None) -> Result:
         """Try at most two extractions, reusing the same evidence on failover."""
         started = perf_counter()
@@ -109,6 +173,7 @@ class Scheduler:
             result = assemble(domain, page, default, {"status": reason}, None)
         else:
             result = attempts[-1]
+            await self.escalate(result, page, deadline)
             calls = [call for item in attempts for call in item.audit.model_calls]
             result.audit.model_calls = calls
             usage = result.profile.usage

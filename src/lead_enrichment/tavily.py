@@ -31,6 +31,8 @@ class Hit(BaseModel):
 class Lookup(BaseModel):
     query: str
     status: str = "pending"
+    http: int | None = None
+    failure_category: str | None = None
     cached: bool = False
     reserved: int = 0
     credits: int | None = 0
@@ -202,6 +204,7 @@ class Tavily:
                     timeout=6,
                     follow_redirects=False,
                 )
+                call.http = response.status_code
                 call.status = str(classify_search(response)["status"])
                 if call.status not in {"ok", "empty"}:
                     self.stop = call.status

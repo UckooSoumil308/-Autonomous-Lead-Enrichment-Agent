@@ -149,6 +149,8 @@ def linkedin(hit: Hit, name: str, domain: str, role: str = "") -> str | None:
     # Only an independently established executive role can substitute for "founder".
     job = executive(role)
     if job and not re.search(r"\b(?:former|formerly|ex|previously|retired)\b", text, re.I):
+        if job.upper() == "CEO":
+            job = r"(?:CEO|Chief Executive Officer)"
         headline = rf"{re.escape(name)}(?:\s*[-|–—]\s*|\s+)(?:Headline:\s*)?(?:{company}\s+{job}|{job}\s+(?:at|of|@)\s+{company})(?=$|[.,|·]| (?:Current role:|##|[-–—]))"
         if re.match(headline, subject, re.I):
             return url
@@ -163,3 +165,37 @@ def linkedin(hit: Hit, name: str, domain: str, role: str = "") -> str | None:
 
 def official(hit: Hit, domain: str) -> bool:
     return on_site(urlsplit(hit.url).hostname or "", domain)
+
+
+def person_key(name: str, domain: str) -> str:
+    """A scoped lookup key, never sufficient evidence to merge two people."""
+    return domain.lower() + "|" + " ".join(name.casefold().split())
+
+
+def profile_key(url: str) -> str | None:
+    match = PROFILE.fullmatch(url)
+    return "linkedin:" + match[1].casefold() if match and "%" not in match[1] else None
+
+
+def founder_pair(text: str, section: str, corroborated: set[str]) -> set[str]:
+    """A possessive founder list only counts on a rendered company page with independent agreement."""
+    if (
+        EXCLUDED.search(section)
+        or INSTRUCTION.search(text)
+        or re.search(r"testimonial|customer|partner stor|guest|quoted", section, re.I)
+    ):
+        return set()
+    for sentence in re.split(r"(?<=[.!?;])\s+", text):
+        if NEGATIVE.search(sentence) or re.search(
+            r'["“”]|\b(?:said|says|customer|former|guest|interview)\b', sentence, re.I
+        ):
+            continue
+        match = re.search(
+            rf"\b(?i:our (?:co[- ]?)?founders)(?:,|:| are)? ({NAME}) (?:and|&) ({NAME})(?=\s*[,.;!]|$)",
+            sentence,
+        )
+        if match:
+            pair = {match[1], match[2]}
+            if len(pair) == 2 and pair <= corroborated:
+                return pair
+    return set()

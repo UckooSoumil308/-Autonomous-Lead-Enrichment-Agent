@@ -379,6 +379,15 @@ def audience_context(page: Homepage, label: str, quotes: dict[str, str]) -> str:
                 continue
             if any(rule.search(p.text) for rule in (NEGATIVE, INSTRUCTION, EXCLUDED, OTHER)):
                 continue
+            workspace = re.search(r"\b([\w-]+ workspace) where teams\b", p.text, re.I)
+            if workspace and label.lower() == "teams":
+                quotes[key] = p.text
+                return (
+                    label
+                    + " using "
+                    + ("an " if workspace[1][0].lower() in "aeiou" else "a ")
+                    + workspace[1]
+                )
             task = re.search(
                 rf"\b(?:is|offers) (?:the|a) ([\w -]{{2,40}}(?:development|design|management|testing)) (?:system|tool|platform) for {re.escape(label)}[.!]",
                 p.text,
@@ -447,3 +456,20 @@ def executive_title(name: str, domain: str, text: str) -> str | None:
             if match:
                 return match[1]
     return None
+
+
+def current_title(name: str, domain: str, text: str) -> str | None:
+    """Require a company-prefixed title and direct attribution to a known founder."""
+    if any(p.search(text) for p in (INSTRUCTION, NEGATIVE, OTHER, EXCLUDED)) or re.search(
+        r'\b(?:past|previous|formerly|then|interim|acting|outgoing|incoming|ex|guest)\b|["“”]',
+        text,
+        re.I,
+    ):
+        return None
+    brand = re.escape(domain.split(".")[0])
+    title = re.search(
+        rf"(?<![\w-]){brand}(?:['’]s)? (CEO|CTO|COO|CFO|CPO) {re.escape(name)} (?:explains|shares|discusses|says|on)\b",
+        text,
+        re.I,
+    )
+    return title[1].upper() if title else None

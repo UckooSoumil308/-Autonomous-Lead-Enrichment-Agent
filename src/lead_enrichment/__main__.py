@@ -15,7 +15,8 @@ import httpx
 from .batch import MAX_CONCURRENCY, run_batch, run_site
 from .crawl import MAX_PAGES, crawl
 from .extraction import Result
-from .homepage import normalize_domain
+from .homepage import Homepage, normalize_domain
+from .navigation import Navigator
 from .providers import Settings
 from .scheduler import Mode, Scheduler
 from .tavily import SearchBudget, Tavily
@@ -44,14 +45,22 @@ async def run(
             if search_budget is not None and cfg.tavily_key and cfg.tavily_enabled
             else None
         )
-        return await run_site(
+        scheduler = Scheduler(client, cfg, provider)
+        navigator = Navigator(scheduler)
+
+        async def fetch(target: str, limit: int) -> Homepage:
+            return await crawl(target, limit, navigator.choose, search is not None)
+
+        result = await run_site(
             normalize_domain(domain),
             max_pages,
-            crawl,
-            Scheduler(client, cfg, provider),
+            fetch,
+            scheduler,
             search=search,
             corroborate=corroborate,
         )
+        navigator.account(result)
+        return result
 
 
 def write_json(path: Path, record: object) -> None:

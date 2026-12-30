@@ -117,6 +117,11 @@ def merge(pages: list[Homepage], visits: list[Visit], stop: str) -> Homepage:
         url=pages[0].url,
         retrieved_at=pages[0].retrieved_at,
         passages=chosen,
+        reserve=[
+            (url, item)
+            for i, (item, url, _) in enumerate(entries)
+            if i not in selected and ROLE.search(item.text)
+        ],
         profiles=profiles,
         contacts=contacts,
         sources=sources,

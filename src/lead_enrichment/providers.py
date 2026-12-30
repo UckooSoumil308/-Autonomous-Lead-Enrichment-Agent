@@ -122,6 +122,7 @@ def decode[T: BaseModel](
             "status": {
                 429: "rate_limited",
                 401: "unauthorized",
+                402: "quota",
                 403: "denied",
                 400: "invalid_request",
                 404: "not_found",

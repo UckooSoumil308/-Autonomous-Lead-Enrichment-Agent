@@ -8,7 +8,7 @@ SEARCH_URL = "https://api.tavily.com/search"
 def classify_search(response: httpx.Response) -> dict[str, object]:
     code = response.status_code
     base = {"http": code}
-    if code in (429, 432, 433):
+    if code in (402, 429, 432, 433):
         return {**base, "status": "quota"}
     try:
         data = response.json()

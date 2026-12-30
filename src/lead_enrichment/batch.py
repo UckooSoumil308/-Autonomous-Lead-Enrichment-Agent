@@ -8,11 +8,13 @@ import httpx
 from playwright.async_api import Browser, Error, async_playwright
 from playwright.async_api import TimeoutError as BrowserTimeout
 
+from .basis import finalize
 from .browser import configure_browser
 from .crawl import MAX_PAGES, crawl_site
 from .extraction import Result, assemble
 from .founders import enrich_founders
 from .homepage import Homepage, PageFailure, normalize_domain
+from .navigation import Navigator
 from .providers import Settings
 from .scheduler import Mode, Scheduler
 from .tavily import SearchBudget, Tavily
@@ -59,6 +61,7 @@ async def run_site(
     if search is not None and page is not None:
         remaining = DOMAIN_SECONDS - (perf_counter() - started)
         await enrich_founders(result, search, browser, max_pages, corroborate, remaining)
+    finalize(result)
     finished = perf_counter()
     result.audit.timings_ms.update(
         crawl=round(((crawled or finished) - started) * 1000),
@@ -94,15 +97,22 @@ async def run_batch(
         try:
             browser = await pw.chromium.launch()
         except (Error, OSError):
-            return [
+            failures = [
                 assemble(d, None, scheduler.order[0], {"status": "browser_startup_error"}, None)
                 for d in targets
             ]
-
-        async def fetch(domain: str, limit: int) -> Homepage:
-            return await crawl_site(browser, domain, limit)
+            for failure in failures:
+                finalize(failure)
+            return failures
 
         async def job(domain: str) -> Result:
+            navigator = Navigator(scheduler)
+
+            async def fetch(target: str, limit: int) -> Homepage:
+                return await crawl_site(
+                    browser, target, limit, navigator.choose, search is not None
+                )
+
             queued = perf_counter()
             async with slots:
                 waited = round((perf_counter() - queued) * 1000)
@@ -115,6 +125,7 @@ async def run_batch(
                     browser=browser,
                     corroborate=corroborate,
                 )
+                navigator.account(result)
                 result.audit.timings_ms["waiting_for_slot"] = waited
                 if report:
                     report(result)

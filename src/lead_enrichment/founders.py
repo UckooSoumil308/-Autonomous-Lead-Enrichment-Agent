@@ -7,11 +7,12 @@ from urllib.parse import urlsplit
 
 from playwright.async_api import Browser, Error, async_playwright
 
+from .basis import Decision
 from .browser import configure_browser
 from .crawl import Plan, visit
 from .discovery import Candidate, canonical, identity
 from .extraction import FounderCandidate, Leader, ProfileCandidate, Result
-from .grounding import executive_title, profile_matches
+from .grounding import affiliated, executive_title, profile_matches
 from .homepage import Homepage, on_site
 from .identity import (
     NAME,
@@ -19,10 +20,13 @@ from .identity import (
     corroborate,
     executive,
     founder_names,
+    founder_pair,
     linkedin,
     official,
     profile_excerpt,
 )
+from .investigation import accept_page, distinguish
+from .investigation import plan as investigation_plan
 from .tavily import Hit, Tavily, Trace
 
 
@@ -97,6 +101,31 @@ def confirm_page(result: Result, page: Homepage) -> None:
         a.notes.append("founder_confirmed_on_official_page")
         if "no_leaders_identified_on_visited_pages" in a.notes:
             a.notes.remove("no_leaders_identified_on_visited_pages")
+
+
+def recheck_reserve(result: Result, hits: list[Hit]) -> None:
+    """Check withheld official passages before treating corroborated names as external."""
+    source = result.audit.source
+    if not source or not source.reserve:
+        return
+    for name in corroborate(hits, result.profile.domain):
+        if any(p.name.casefold() == name.casefold() for p in result.profile.key_leadership):
+            continue
+        for url, item in source.reserve:
+            if name not in founder_names(
+                Hit(url=url, title="", text=item.text), result.profile.domain
+            ):
+                continue
+            page = source.model_copy(update={"url": url, "passages": {"E1": item}, "profiles": {}})
+            confirm_page(result, page)
+            result.audit.decisions.append(
+                Decision(
+                    field="key_leadership",
+                    action="recheck_filtered_passages",
+                    outcome="first_party_found",
+                )
+            )
+            break
 
 
 def record_founders(result: Result, hits: list[Hit]) -> None:
@@ -190,6 +219,73 @@ async def profile_search(
     return matches
 
 
+async def verify_external(
+    result: Result, api: Tavily, browser: Browser | None, hits: list[Hit], limit: int
+) -> None:
+    """Spend a reserved page on an unconfirmed founder rather than another generic About page."""
+    p, a = result.profile, result.audit
+    src = a.source
+    if (
+        not src
+        or src.stop_reason != "reserved_for_identity"
+        or sum(v.reason != "missing_links" for v in src.visits) >= limit
+    ):
+        return
+    seen = {identity(v.url) for v in src.visits}
+    supported = set(corroborate(hits, p.domain))
+    for name in sorted(supported):
+        if any(x.name.casefold() == name.casefold() for x in p.key_leadership) or any(
+            item.kind == "byline" and item.text.startswith(name + " ")
+            for item in src.passages.values()
+        ):
+            continue
+        decision = Decision(
+            field="key_leadership", action="verify_external_founder", outcome="no_new_evidence"
+        )
+        a.decisions.append(decision)
+        rows = await api.find(a.search, f'site:{p.domain} "{name}" co-founder')
+        if a.search.calls[-1].status not in {"ok", "empty"}:
+            decision.outcome = a.search.calls[-1].status
+            return
+        for h in rows:
+            if (
+                not official(h, p.domain)
+                or name.casefold() not in (h.title + " " + h.text).casefold()
+            ):
+                continue
+            url = canonical(src.url, h.url, p.domain)
+            if not url or identity(url) in seen:
+                continue
+            try:
+                async with asyncio.timeout(8):
+                    page = await revisit(browser, p.domain, url, src)
+            except (Error, TimeoutError, OSError):
+                page = None
+            if page:
+                confirm_page(result, page)
+                for item in page.passages.values():
+                    if any(x.name.casefold() == name.casefold() for x in p.key_leadership):
+                        break
+                    role = re.search(r"\b(?:Co[- ]?)?Founder\b", item.text, re.I)
+                    paired = name in founder_pair(item.text, item.section, supported)
+                    if paired or (role and affiliated(item, name, role[0], page.url)):
+                        index = len(p.key_leadership)
+                        key = f"F{index + 1}"
+                        src.passages[key] = item
+                        src.sources[key] = page.url
+                        a.field_evidence[f"key_leadership[{index}]"] = [key]
+                        p.key_leadership.append(
+                            Leader(
+                                name=name,
+                                role="Founder" if paired or not role else role[0],
+                                linkedin_url=None,
+                            )
+                        )
+                if any(x.name.casefold() == name.casefold() for x in p.key_leadership):
+                    decision.outcome = "verified"
+            return
+
+
 async def discover(
     result: Result, api: Tavily, browser: Browser | None, max_pages: int, corroborate_all: bool
 ) -> None:
@@ -235,8 +331,12 @@ async def discover(
             hits.extend(
                 await api.find(trace, f'"{label}" founders company founding team interview')
             )
-        record_founders(result, hits)
-        rescore(result)
+        recheck_reserve(result, hits)
+        try:
+            await verify_external(result, api, browser, hits, max_pages)
+        finally:
+            record_founders(result, hits)
+            rescore(result)
 
     targets: list[tuple[str, Leader | FounderCandidate]] = [
         (f"key_leadership[{i}]", person)
@@ -257,14 +357,88 @@ async def discover(
             key = cite(trace, field + ".linkedin_candidate", h.model_copy(update={"text": context}))
             person.linkedin_candidate = ProfileCandidate(url=url, source_id=key)
         elif matches:
+            for h in matches.values():
+                cite(
+                    trace,
+                    field + ".conflict",
+                    h.model_copy(update={"text": profile_excerpt(h.text)}),
+                )
             a.profile_candidates[person.name] = sorted(matches)
             a.notes.append("ambiguous_external_profile")
     if "ambiguous_external_profile" in a.notes:
         a.notes.append("identity_conflict_requires_independent_evidence")
     trace.status = next(
         (c.status for c in trace.calls if c.status not in ("ok", "empty")),
-        "matched" if trace.matches else "no_match",
+        "matched" if any(not k.endswith(".conflict") for k in trace.matches) else "no_match",
     )
+
+
+async def investigate(result: Result, api: Tavily, browser: Browser | None, max_pages: int) -> None:
+    """Re-evaluate after each action. A query can run only once in this job."""
+    p, a = result.profile, result.audit
+    source = a.source
+    trace = a.search
+    if not source or trace.status not in {"matched", "no_match", "already_covered"}:
+        return
+    seen = {c.query for c in trace.calls}
+    while True:
+        action = next(
+            (step for step in investigation_plan(result, max_pages) if step.query not in seen), None
+        )
+        if not action:
+            return
+        seen.add(action.query)
+        decision = Decision(field=action.field, action=action.kind, outcome="interrupted")
+        a.decisions.append(decision)
+        hits = await api.find(trace, action.query)
+        if trace.calls[-1].status not in {"ok", "empty"}:
+            decision.outcome = trace.status = trace.calls[-1].status
+            return
+        decision.outcome = "no_new_evidence"
+        if action.kind == "resolve_identity":
+            person = p.key_leadership[action.index]
+            selected = distinguish(person.name, p.domain, a.profile_candidates[person.name], hits)
+            if selected:
+                matched_url, proof = selected
+                path = f"key_leadership[{action.index}]"
+                for key in trace.matches[path + ".conflict"]:
+                    h = trace.evidence[key]
+                    if linkedin(h, person.name, p.domain, person.role) == matched_url:
+                        cite(trace, path + ".independent", proof)
+                        cite(trace, path + ".linkedin_candidate", h)
+                        person.linkedin_candidate = ProfileCandidate(url=matched_url, source_id=key)
+                        del a.profile_candidates[person.name]
+                        decision.outcome = "probable"
+                        trace.status = "matched"
+                        break
+            continue
+        visited = {identity(v.url) for v in source.visits}
+        for h in hits:
+            if not official(h, p.domain):
+                continue
+            url = canonical(source.url, h.url, p.domain)
+            if not url or identity(url) in visited:
+                continue
+            if (
+                action.kind == "official_profile"
+                and p.key_leadership[action.index].name.casefold()
+                not in (h.title + " " + h.text).casefold()
+            ):
+                continue
+            if action.kind == "official_contact" and not re.search(
+                r"contact|support|press|help|security|about", url, re.I
+            ):
+                continue
+            try:
+                async with asyncio.timeout(8):
+                    page = await revisit(browser, p.domain, url, source)
+            except (TimeoutError, Error, OSError):
+                page = None
+            if page and accept_page(result, page, action):
+                rescore(result)
+                decision.outcome = "verified"
+                trace.status = "matched"
+            break
 
 
 async def enrich_founders(
@@ -284,6 +458,7 @@ async def enrich_founders(
             return
         async with asyncio.timeout(seconds):
             await discover(result, api, browser, max_pages, corroborate_all)
+            await investigate(result, api, browser, max_pages)
     except TimeoutError:
         trace.status = "deadline"
     except Exception as exc:

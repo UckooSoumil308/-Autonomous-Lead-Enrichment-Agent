@@ -1,6 +1,7 @@
 """Bounded first-party page discovery before a single extraction call."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from time import perf_counter
 from urllib.parse import urlsplit
@@ -15,6 +16,7 @@ from .discovery import AUDIENCE, ROLE, Candidate, candidate, identity, score, si
 from .grounding import leader_names, profile_matches
 from .homepage import Homepage, PageFailure, Visit
 
+ChoosePage = Callable[[dict[str, str]], Awaitable[str | None]]
 MAX_PAGES = 5
 MAX_DEPTH = 2
 CRAWL_SECONDS = 32  # Leave time for the model within the 60-second job target.
@@ -86,6 +88,29 @@ class Plan:
             key=lambda pair: (pair[0], pair[1].url if pair[1].category == "announcement" else ""),
         )
         return link if priority > 0 else None
+
+    async def resolve_tie(self, best: Candidate, choose: ChoosePage) -> Candidate:
+        """Let the model distinguish similar leadership paths, never construct links."""
+        if "people" not in self.missing or best.category not in {
+            "about",
+            "team",
+            "press",
+            "careers",
+        }:
+            return best
+        rank = score(best, self.missing, self.kinds)
+        options = [
+            link
+            for key, link in self.pending.items()
+            if key not in self.visited
+            and link.category == best.category
+            and score(link, self.missing, self.kinds) == rank
+        ][:5]
+        if len(options) < 2:
+            return best
+        allowed = {f"P{i}": link for i, link in enumerate(options, 1)}
+        selection = await choose({k: urlsplit(v.url).path[:120] for k, v in allowed.items()})
+        return allowed.get(selection or "", best)
 
     def needs_map(self) -> bool:
         if self.sitemap_checked or not self.pages:
@@ -180,7 +205,13 @@ async def visit(context: BrowserContext, plan: Plan, link: Candidate) -> bool:
     return True
 
 
-async def collect(context: BrowserContext, domain: str, max_pages: int = MAX_PAGES) -> Homepage:
+async def collect(
+    context: BrowserContext,
+    domain: str,
+    max_pages: int = MAX_PAGES,
+    choose: ChoosePage | None = None,
+    reserve: bool = False,
+) -> Homepage:
     if not 1 <= max_pages <= MAX_PAGES:
         raise ValueError("Page limit out of range")
     plan = Plan(domain)
@@ -203,6 +234,19 @@ async def collect(context: BrowserContext, domain: str, max_pages: int = MAX_PAG
                 if plan.needs_map():
                     await plan.try_map()
                 target = plan.next_page()
+                if (
+                    reserve
+                    and n + 2 == max_pages
+                    and target
+                    and target.category == "about"
+                    and target.origin == "sitemap"
+                    and {"about", "announcement"} <= plan.kinds
+                    and "people" in plan.missing
+                ):
+                    stop = "reserved_for_identity"
+                    break
+                if target and choose:
+                    target = await plan.resolve_tie(target, choose)
     except TimeoutError:
         if not plan.pages:
             raise PageFailure("browser_timeout") from None
@@ -210,21 +254,29 @@ async def collect(context: BrowserContext, domain: str, max_pages: int = MAX_PAG
     return merge(plan.pages, plan.visits, stop)
 
 
-async def crawl_site(browser: Browser, domain: str, max_pages: int) -> Homepage:
+async def crawl_site(
+    browser: Browser,
+    domain: str,
+    max_pages: int,
+    choose: ChoosePage | None = None,
+    reserve: bool = False,
+) -> Homepage:
     """Each domain gets isolated storage, cookies and routes."""
     context = await browser.new_context(accept_downloads=False, service_workers="block")
     try:
-        return await collect(context, domain, max_pages)
+        return await collect(context, domain, max_pages, choose, reserve)
     finally:
         await context.close()
 
 
-async def crawl(domain: str, max_pages: int = MAX_PAGES) -> Homepage:
+async def crawl(
+    domain: str, max_pages: int = MAX_PAGES, choose: ChoosePage | None = None, reserve: bool = False
+) -> Homepage:
     domain = web.normalize_domain(domain)
     configure_browser()
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
         try:
-            return await crawl_site(browser, domain, max_pages)
+            return await crawl_site(browser, domain, max_pages, choose, reserve)
         finally:
             await browser.close()
