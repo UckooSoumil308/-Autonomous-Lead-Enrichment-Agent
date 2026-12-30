@@ -6,6 +6,12 @@ Enrich a list of public company domains from the terminal. The crawler ranks fir
 
 See [Phase 6 evaluation](docs/PHASE6.md) for measured extraction quality, provider differences and a reproducible comparison.
 
+## Enter domains interactively
+
+After setup, run `python -m lead_enrichment` in a terminal with the virtual environment active. In PowerShell you can also run `.\.venv\Scripts\python.exe -m lead_enrichment` without activation.
+
+At the prompt enter `stripe.com` for one company or `stripe.com, linear.app` for a batch. Press Enter to run or type `q` to quit. Use bare domains without https:// or paths. The terminal prints the output path when finished. The same adaptive search settings apply. Explicit domain arguments or `--input` skip the prompt.
+
 ## Run the assessment batch
 
 After setup, run the included [domains.json](domains.json) from the project root. Both commands below select the same three targets. Use either one.
@@ -37,14 +43,15 @@ These are individual observations on one machine. Each used live Chromium and fi
 
 On the cold run, Postman retained three independently validated first-party founders. Three model leadership claims failed validation, so the job reported `partial` and the batch returned exit code 1. The other sites finished. All three runs returned the same eight [public email addresses and source links](docs/EMAIL-AUDIT.md).
 
-### Tavily credit budget and founder discovery
+### Adaptive Tavily discovery
 
-**This account has 1,000 Tavily credits per month.** Keep paid overages disabled. Run from the same project root so all runs share the local ledger. The agent stops at 900 local monthly reservations, leaving a 100-credit buffer. Other applications can spend credits independently and provider counters can lag.
+**Search is automatic when Tavily is enabled.** The current default has no fixed per-domain or per-batch search count and uses the available free allowance. The timing table above records the previous Phase 6 configuration. See [Phase 6.5 validation](docs/PHASE6.5.md) for the adaptive runs.
 
-- With Tavily enabled, the default searches only for missing founders or missing founder LinkedIn links. Each new basic search reserves one credit. The limit is six fresh searches per batch and three lookups per domain including cache hits.
-- Use `--search-budget 0` for routine reruns. It reuses matching searches up to seven days old and skips cache misses. The crawler and configured LLM can still access the network. Use `--no-search` to skip discovery entirely.
-- Use `--search-budget 1` through `6` to cap fresh searches. Add `--corroborate` only when you want to check already covered founders too. This shares the same budget.
-- Keep the ignored `.tavily-cache/search.sqlite3` file. It holds public search snippets and the UTC calendar-month ledger. The first fresh query also requires a successful account usage check. A quota or provider failure preserves the first-party results.
+- Run `python -m lead_enrichment stripe.com` or `python -m lead_enrichment --input domains.json`. Omitting `--search-budget` is equivalent to `--search-budget auto`.
+- The agent skips complete founder profiles. When founder identities are missing it looks for company evidence, then seeks independent corroboration if needed. For unresolved profiles it can switch from founder wording to a verified executive role and a domain-specific query. A qualifying match, competing identities, repeated evidence, errors or the remaining 60-second job deadline stop additional attempts for that task. Ambiguous URLs are retained in diagnostics. Add `--corroborate` to check already covered founders.
+- Successful basic searches are cached for seven days. For reproducible testing, `--search-budget 0` reuses only existing searches, a positive integer optionally caps fresh searches, and `--no-search` skips external discovery completely. Browser and model calls are separate.
+- **Keep paid overages disabled.** Run from the same project root to retain the ignored `.tavily-cache/search.sqlite3` reservation ledger. Before fresh searches the agent checks account usage and the confirmed free allowance of up to 1,000 monthly credits. It stops on exhausted quota, unavailable usage, detected pay-as-you-go usage or an unrecognized higher plan. The local UTC monthly ledger cannot account for concurrent use in other applications or delayed provider counters. Each new basic search reserves one credit before dispatch. Timeouts can leave conservative reservations.
+
 - Inspect `usage.tavily_credits` and `usage.tavily_reserved` in output.json. Unknown charges are null. In diagnostics.json, follow `search.matches` to `search.evidence` for each domain. Only first-party verification fills `key_leadership` and `linkedin_url`. External results appear separately in `founder_candidates` and `linkedin_candidate`.
 
 ### Provider selection
