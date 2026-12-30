@@ -1,5 +1,7 @@
 # Lead enrichment agent
 
+**The LLM interprets information, while Python controls execution, verification, resource consumption and final acceptance.**
+
 Enrich a list of public company domains from the terminal. The crawler ranks first-party links and selects evidence from up to five pages. Playwright renders the page, Python selects text and contact links, and a configured free model drafts the overview, audience and leadership claims. The exporter checks citations and writes an audit file beside the result.
 
 See [Phase 6 evaluation](docs/PHASE6.md) for measured extraction quality, provider differences and a reproducible comparison.
@@ -20,6 +22,20 @@ The input file must contain a nonempty UTF-8 JSON array of bare domain strings. 
 - `outputs/batch/diagnostics.json` contains a summary and a results array in the same order. Each entry has its own evidence IDs, call trace, timings and warnings. The summary clock includes browser startup and shutdown and excludes file export.
 - `--output-dir PATH` changes the destination. Rerunning replaces both files. The CLI returns 0 when all profiles complete, 1 for mixed or partial results and 2 if every job fails or the arguments are invalid.
 - `--concurrency 1`, `2` or `3` controls active sites. The default is three. One Chromium process creates a separate context per site. Each has a 60-second active deadline including model queue time, after admission. The batch keeps successful results when another site fails.
+
+### Sample results and timing
+
+[View the generated output.json](examples/output.json) from the three-domain run with `--corroborate`. Confidence scores are JSON numbers on a 0.0–1.0 scale. Postman scored 0.955, Supabase 0.855 and Vapi 0.875. Postman scored 0.905 in both default runs because its first-party profiles were already complete and the default skipped the optional five points for independent corroboration.
+
+| Search configuration | Batch time | Cache hits | Fresh Tavily credits | Domain results |
+| --- | ---: | ---: | ---: | --- |
+| Default, cold search cache | 25.633 s | 0 | 6 | 2 complete, 1 partial |
+| Default, warm search cache | 15.938 s | 6 | 0 | 3 complete |
+| Optional corroboration, warm search cache (sample) | 13.504 s | 7 | 0 | 3 complete |
+
+These are individual observations on one machine. Each used live Chromium and five Groq calls. The cold benchmark bypassed Tavily result reads while retaining the same monthly ledger, account check and six-credit cap. A new checkout starts without cached results. Times exclude dependency installation and file export. Network delays and model responses vary.
+
+On the cold run, Postman retained three independently validated first-party founders. Three model leadership claims failed validation, so the job reported `partial` and the batch returned exit code 1. The other sites finished. All three runs returned the same eight [public email addresses and source links](docs/EMAIL-AUDIT.md).
 
 ### Tavily credit budget and founder discovery
 
