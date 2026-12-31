@@ -8,7 +8,61 @@ Turn public company domains into JSON profiles with a two-sentence overview, tar
 
 ## Quick start
 
-[macOS Terminal](#macos-terminal) · [Windows PowerShell and Linux](#windows-powershell-and-linux)
+[GitHub Codespaces](#github-codespaces) · [macOS Terminal](#macos-terminal) · [Windows PowerShell and Linux](#windows-powershell-and-linux)
+
+### GitHub Codespaces
+
+Open a terminal in the Codespace for this repository. The repository is already cloned. Run the commands below at the shell prompt, outside the agent's `domains >` prompt.
+
+**1. Install the agent and Chromium's Linux dependencies.** Run these commands on first setup or after rebuilding the container.
+
+```bash
+cd "$(git rev-parse --show-toplevel)"
+python3 setup_project.py
+.venv/bin/python -m playwright install-deps chromium
+```
+
+Setup creates `.venv` and downloads Chromium. The last command installs the Linux libraries Chromium needs and may request administrator privileges. You can leave the virtual environment deactivated.
+
+**2. Configure the agent.** Open `.env` in the Codespaces editor and follow [Configure providers](#2-configure-providers). Groq alone is enough to start. Save the file and check the local configuration.
+
+```bash
+python3 run.py --check
+```
+
+**3. Run the agent.** For interactive use, run the following command and enter a domain such as `postman.com` when prompted.
+
+```bash
+python3 run.py
+```
+
+To run all three assessment domains instead, use the shell commands below.
+
+```bash
+python3 run.py --input domains.json --corroborate
+cat outputs/batch/output.json
+```
+
+Open `outputs/batch/diagnostics.json` in the editor to inspect the evidence. See [Read the results](#read-the-results) for single-domain paths.
+
+**If you see `browser_error` or `browser_startup_error`**, check that the Linux dependency installation above finished successfully. If the error persists, run this standalone test. It uses the project's Chromium location and makes no model or Tavily calls.
+
+```bash
+.venv/bin/python - <<'PY'
+from playwright.sync_api import sync_playwright
+from lead_enrichment.browser import configure_browser
+
+configure_browser()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(headless=True)
+    page = browser.new_page()
+    response = page.goto("https://postman.com", wait_until="domcontentloaded", timeout=30000)
+    print(response.status if response else "No response", page.url, page.title())
+    browser.close()
+PY
+```
+
+A traceback shows where launch or navigation failed. If the page loads, check the agent's `outputs/postman.com/diagnostics.json` for the failed visit.
 
 ### macOS Terminal
 
