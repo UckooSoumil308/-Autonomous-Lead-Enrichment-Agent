@@ -98,7 +98,7 @@ Each run replaces **output.json** and **diagnostics.json** in its destination. U
 
 The three profiles above match the [assessment batch](examples/output.json). Two additional runs show how the agent handles different types of leadership evidence.
 
-- [Stripe](examples/stripe.com/output.json) shows both co-founders and their executive titles. John Collison has a probable LinkedIn match. Patrick Collison?s link remains empty because two profiles matched.
+- [Stripe](examples/stripe.com/output.json) shows both co-founders and their executive titles. John Collison has a probable LinkedIn match. Patrick Collison's link remains empty because two profiles matched.
 - [Linear](examples/linear.app/output.json) shows three co-founders and a COO extracted from a team page. Two founders have probable LinkedIn matches.
 
 **How to check a claim.** For a batch, find the domain under `diagnostics.json` → `results`. Look up `key_leadership[0]` in `field_evidence`. Use its ID in `source.passages` to read the text and in `source.sources` to find the URL. Evidence IDs belong to one domain and run.
@@ -140,12 +140,14 @@ The three profiles above match the [assessment batch](examples/output.json). Two
 1. **Discover.** Playwright renders the homepage in an isolated browser context. Python reads organization JSON-LD, visible text and links, then ranks pages against missing fields. The crawler can consult a sitemap and follow bounded pagination.
 2. **Select evidence.** Deduplication and per-field selection keep product descriptions from crowding out leadership evidence. The model receives up to 28 passages targeting 2,800 estimated evidence tokens. Raw HTML stays out of the prompt.
 3. **Extract and validate.** The model returns schema-constrained fields. Python checks Pydantic types, citations, wording and repeated sentences. It keeps supported sentences, checks product descriptions for missing facts and allows one targeted repair per extraction attempt. A missing overview takes priority over a missing audience. When equally ranked leadership links compete, the model can select a page ID once per site. Python owns the URL, page budget and fallback order.
-4. **Resolve identities.** Tavily can locate overlooked official pages or missing profiles. The agent checks employer and role, filters duplicated sources and withholds ambiguous matches. It does not browse LinkedIn profiles directly. When an initial lookup leaves gaps, the agent can recheck filtered passages, look up a founder on the official site or seek independent evidence for competing identities. A failed Groq overview repair can trigger one additional validated Cloudflare pass in auto mode.
+4. **Resolve identities.** Tavily can locate overlooked official pages or missing profiles. The agent checks employer and role, filters duplicated sources and withholds ambiguous matches. If a verified founder still lacks a link after page recovery, it can search public founder rosters for explicit name and profile URL pairs. It reuses one roster across founders. These matches appear under `linkedin_candidate` with evidence in diagnostics and earn no verified profile points. It does not browse LinkedIn profiles directly. When an initial lookup leaves gaps, the agent can recheck filtered passages, look up a founder on the official site or seek independent evidence for competing identities. A failed Groq overview repair can trigger one additional validated Cloudflare pass in auto mode.
 5. **Export.** Each job has a 60-second deadline after admission. A blocked site or provider failure can yield a partial record while other jobs continue. The audit retains timings, rejected claims and provider attempts.
 
 The crawler has a two-level link limit and a 32-second initial crawl budget. It can miss information behind access challenges, unusual navigation or dynamically loaded lists. Use trusted public company domains. Browser request filtering provides limited protection and does not isolate the process from the network.
 
 ## Cost and performance
+
+When all available providers are cooling down, the scheduler can wait once for the earliest reset, up to 30 seconds if at least 15 seconds will remain in the domain budget. Cloudflare has up to 18 seconds for initial extraction.
 
 The `usage` field reports model tokens, estimated cost, Tavily receipts and local reservations. Unknown totals are null. A $0 estimate assumes the confirmed free accounts remain within quota.
 
