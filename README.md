@@ -10,6 +10,8 @@ Turn public company domains into JSON profiles with a two-sentence overview, tar
 
 [GitHub Codespaces](#github-codespaces) · [macOS Terminal](#macos-terminal) · [Windows PowerShell and Linux](#windows-powershell-and-linux)
 
+Setup verifies that Python can import the agent from this checkout and that Chromium can render a local page. It requires no API keys for these checks. If you see `No module named lead_enrichment`, rerun the setup command for your platform from the repository root. Setup will try one package reinstall and verify it again. Your existing `.env` is preserved.
+
 ### GitHub Codespaces
 
 Open a terminal in the Codespace for this repository. The repository is already cloned. Run the commands below at the shell prompt, outside the agent's `domains >` prompt.
@@ -18,11 +20,10 @@ Open a terminal in the Codespace for this repository. The repository is already 
 
 ```bash
 cd "$(git rev-parse --show-toplevel)"
-python3 setup_project.py
-.venv/bin/python -m playwright install-deps chromium
+python3 setup_project.py --with-deps
 ```
 
-Setup creates `.venv` and downloads Chromium. The last command installs the Linux libraries Chromium needs and may request administrator privileges. You can leave the virtual environment deactivated.
+Setup creates `.venv` and downloads Chromium. The `--with-deps` option installs the Linux libraries Chromium needs and may request administrator privileges. You can leave the virtual environment deactivated.
 
 **2. Configure the agent.** Open `.env` in the Codespaces editor and follow [Configure providers](#2-configure-providers). Groq alone is enough to start. Save the file and check the local configuration.
 
@@ -135,7 +136,7 @@ python setup_project.py
 
 The installer uses uv (installing a local copy if needed), finds or downloads Python 3.12, installs the locked dependencies in `.venv`, and installs headless Chromium. It creates `.env` from the template and preserves an existing file. Run it again after dependency updates. No environment activation or PowerShell policy changes are needed.
 
-If setup finds an incompatible `.venv`, move it aside before rerunning. Linux hosts that lack Chromium system libraries may also need `.venv/bin/python -m playwright install-deps chromium` with administrator privileges.
+If setup finds an incompatible `.venv`, move it aside before rerunning. On Linux, use `python3 setup_project.py --with-deps` if Chromium needs system libraries. This may require administrator privileges.
 
 ### 2. Configure providers
 
