@@ -110,6 +110,13 @@ def support(
             continue
         parts = fragments(p.text)
         if audience:
+            # A named customer in a case study is not a user segment.
+            if re.fullmatch(r"[A-Z][\w-]*(?: [A-Z][\w-]*)*", text) and re.search(
+                rf"\b{re.escape(text)} (?:serves|uses|chose|adopted|relies on|switched to|migrated to)\b",
+                p.text,
+                re.I,
+            ):
+                continue
             for part in parts:
                 if named(part, text) and not NEGATIVE.search(part):
                     matched[key] = part
@@ -198,6 +205,20 @@ def role_near_name(text: str, name: str, role: str) -> bool:
 def team_founders(p: Passage, domain: str) -> list[tuple[str, str]]:
     """Only read adjacent name/title pairs from an explicitly branded team roster."""
     brand = re.escape(domain.split(".")[0])
+    # First-person rosters can have several parenthesized cards in one DOM block.
+    if re.fullmatch(r"(?:meet )?our (?:co-)?founders", p.section, re.I):
+        if any(rule.search(p.text) for rule in (NEGATIVE, INSTRUCTION, EXCLUDED, OTHER)):
+            return []
+        text = p.text.removeprefix(p.section).strip()
+        word = r"[^\W\d_][\w'\u2019.-]+"
+        card = rf"({word}(?: {word}){{1,3}}) ((?i:co-?founder|founder)(?: and (?:C[A-Z]O|President))?) \([^()]+\)"
+        if re.fullmatch(rf"{card}(?: {card})*", text):
+            return [
+                (m[1], m[2])
+                for m in re.finditer(card, text)
+                if all(w[0].isupper() for w in m[1].split())
+            ]
+        return []
     if not re.fullmatch(
         rf"(?:meet )?(?:the )?(?:team behind {brand}|{brand} team)", p.section, re.I
     ):
@@ -205,7 +226,17 @@ def team_founders(p: Passage, domain: str) -> list[tuple[str, str]]:
     if any(rule.search(p.text) for rule in (NEGATIVE, INSTRUCTION, EXCLUDED, OTHER)):
         return []
     pattern = r"(?<![\w-])([A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+){1,2}) ((?:Co-)?[Ff]ounder, (?:C[A-Z]O|President))(?=$|[.,;]| [A-Z])"
-    return [(m[1], m[2]) for m in re.finditer(pattern, p.text) if not m[1].split()[0].isupper()]
+    cards = [m for m in re.finditer(pattern, p.text) if not m[1].split()[0].isupper()]
+    roster = [(m[1], m[2]) for m in cards]
+    # A flattened branded roster may continue with adjacent executive cards.
+    # Parse only when the whole suffix is covered, never skip intervening prose.
+    if cards:
+        tail = p.text[cards[-1].end() :].strip()
+        function = r"(?:Engineering|Design|Product(?: Design)?|Operations|Security|Sales|Finance|Marketing|People|Support|Customer Success)"
+        executive = rf"({PERSON}?) (C[A-Z]O|President|Head of {function})"
+        if re.fullmatch(rf"{executive}(?: {executive})*", tail):
+            roster.extend((m[1], m[2]) for m in re.finditer(executive, tail))
+    return roster
 
 
 def affiliated(p: Passage, name: str, role: str, url: str) -> bool:
@@ -473,3 +504,111 @@ def current_title(name: str, domain: str, text: str) -> str | None:
         re.I,
     )
     return title[1].upper() if title else None
+
+
+THIRD_PARTY_ORG = re.compile(
+    r"(?i:\b(?:co[- ]?founder|founder|CEO|CTO|COO|CFO|CPO|president|director)\s+(?:of|at|@)\s+)([A-Za-z][\w.&'-]*(?: [A-Z][\w.&'-]*){0,2})"
+)
+
+
+def normalize_ws(text: str) -> str:
+    return " ".join(text.split())
+
+
+def quote_check(
+    p: Passage,
+    name: str,
+    role: str,
+    url: str,
+    quote: str | None,
+    relationship: str | None = None,
+    temporal_scope: str | None = None,
+) -> str:
+    """Layer 1 deterministic invariants for quote-grounded claims.
+
+    Returns 'accepted', 'ambiguous' (safe for optional Layer 2 semantic review),
+    or 'rejected' (hard failure that semantic verification must never override).
+    """
+    if p.kind == "json_ld_founder":
+        return "accepted" if p.text == f"{name}, Founder" and role == "Founder" else "rejected"
+    if not quote:
+        return "accepted" if affiliated(p, name, role, url) else "rejected"
+    norm_quote = normalize_ws(quote)
+    norm_text = normalize_ws(p.text)
+    if (
+        len(norm_quote) < 12
+        or norm_quote not in norm_text
+        or not named(norm_quote, name)
+        or not (
+            2 <= len(name.split()) <= 5
+            and len(name) <= 100
+            and re.fullmatch(r"[\w .’'\-]+", name)
+            and 2 <= len(role) <= 100
+        )
+    ):
+        return "rejected"
+    if (
+        EXCLUDED.search(p.section)
+        or EXCLUDED.search(norm_quote)
+        or OTHER.search(p.section + " " + norm_quote)
+        or INSTRUCTION.search(p.section + " " + norm_quote)
+        or NEGATIVE.search(norm_quote)
+        or re.search(r'["“”]', norm_quote)
+    ):
+        return "rejected"
+    location = urlsplit(url)
+    host = (location.hostname or "").removeprefix("www.")
+    brand = host.split(".")[0]
+    context = next((s for s in fragments(norm_text) if norm_quote in s), norm_text)
+    # Hard reject explicit attribution to a different company (e.g. customer bio).
+    for match in THIRD_PARTY_ORG.finditer(context):
+        employer = match[1].rstrip(".,;:").casefold()
+        first = employer.split()[0]
+        if employer not in {brand.casefold(), host.casefold()} and first != brand.casefold():
+            return "rejected"
+    # Evaluate the quoted words in their original sentence. A cropped quote
+    # must not hide a negation, a former title or another employer.
+    if NEGATIVE.search(context) or OTHER.search(context) or INSTRUCTION.search(context):
+        return "rejected"
+    if not re.fullmatch(rf"{TITLE}(?: (?:of )?[\w &-]+)?(?:/(?:co[- ]?)?founder)?", role, re.I):
+        return "rejected"
+    founder_only = bool(re.fullmatch(r"(?:co[- ]?)?founder", role, re.I))
+    if not founder_only:
+        if temporal_scope == "historical" or not role_near_name(norm_quote, name, role):
+            return "rejected"
+        if re.search(r"\b(?:previously|formerly|retired|was|then|ex|outgoing)\b", context, re.I):
+            return "rejected"
+    if affiliated(p.model_copy(update={"text": context}), name, role, url) and role_near_name(
+        norm_quote, name, role
+    ):
+        return "accepted"
+    if not brand:
+        return "rejected"
+    target = rf"\b{re.escape(brand)}(?:\.{re.escape(host.partition('.')[2])})?\b"
+    person = rf"(?<!\w){re.escape(name)}(?!\w)"
+    if re.search(rf"{target}(?:['\u2019]s)? {re.escape(role)} {person}", norm_quote, re.I):
+        return "accepted"
+    if not founder_only:
+        return "ambiguous" if named(norm_quote, brand) else "rejected"
+
+    # Require a direct subject/object link. Mere proximity to 'built' or
+    # 'founders' is insufficient, especially on product and interview pages.
+    group = rf"(?:{PERSON} (?:and|&) )?{person}(?: (?:and|&) {PERSON})?"
+    action = r"(?i:(?:co[- ]?)?founded|started|launched|created|built)"
+    company = rf"(?i:{target})(?=[,.;:!?]|$| (?i:in|from|to|as|with|back)\b)"
+    if any(
+        re.search(pattern, norm_quote)
+        for pattern in (
+            rf"{group} {action} {company}",
+            rf"(?i:{target} (?:was |is )?){action} (?i:by) {group}",
+            rf"(?i:(?:{target}(?:['\u2019]s)?|our) (?:co[- ]?founders?|founding duo))[:,]? {group}",
+        )
+    ):
+        return "accepted"
+    if re.search(rf"{group} {action} (?i:the company|our company|the business)\b", norm_quote):
+        return "ambiguous"
+    if role_near_name(norm_quote, name, role) and (
+        named(norm_quote, brand) or TEAM.search(p.section)
+    ):
+        return "ambiguous"
+    return "rejected"

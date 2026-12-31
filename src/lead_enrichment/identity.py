@@ -199,3 +199,40 @@ def founder_pair(text: str, section: str, corroborated: set[str]) -> set[str]:
             if len(pair) == 2 and pair <= corroborated:
                 return pair
     return set()
+
+
+# A publisher may print a profile link without a scheme. Require a complete
+# link token, never a suffix inside another host, path or query parameter.
+PUBLIC_PROFILE = re.compile(
+    r"(?<![\w./@=?&:-])(?:https://)?(?:www\.)?linkedin\.com/in/([a-z0-9_-]+)/?(?=$|[\s|)\],])", re.I
+)
+
+
+def published_profiles(name: str, domain: str, rows: list[Hit]) -> dict[str, Hit]:
+    """Look for an explicit name/link pair on a founder roster or a single-person bio."""
+    matches: dict[str, Hit] = {}
+    target = affiliation(domain)
+    person = rf"(?<!\w){re.escape(name)}(?!\w)"
+    for h in rows:
+        if (
+            not independent(h, [], domain)
+            or INSTRUCTION.search(h.title + " " + h.text)
+            or NEGATIVE.search(h.title)
+            or EXCLUDED.search(h.title)
+        ):
+            continue
+        roster = re.search(
+            rf"{target}(?:['\u2019]s)? {ROLE}s?\b|{ROLE}s? (?:of|at) {target}", h.title, re.I
+        )
+        links = list(PUBLIC_PROFILE.finditer(h.text))
+        if not roster or NEGATIVE.search(h.text):
+            continue
+        for link in links:
+            before = h.text[: link.start()]
+            pair = re.search(rf"{person}[\]\s|:(),-]+(?:LinkedIn[: ]+)?$", before, re.I)
+            if not pair or EXCLUDED.search(before[-80:]):
+                continue
+            excerpt = h.text[pair.start() : link.end()]
+            url = "https://www.linkedin.com/in/" + link[1].lower()
+            matches[url] = h.model_copy(update={"text": excerpt})
+    return matches

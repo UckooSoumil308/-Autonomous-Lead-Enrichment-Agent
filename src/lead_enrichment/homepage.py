@@ -46,6 +46,8 @@ class Homepage(BaseModel):
     passages: dict[str, Passage]
     contacts: dict[str, str]
     profiles: dict[str, str]
+    research_links: list[tuple[str, str, str]] = Field(default_factory=list, exclude=True)
+    extra_passages: list[tuple[str, Passage]] = Field(default_factory=list, exclude=True)
     reserve: list[tuple[str, Passage]] = Field(default_factory=list, exclude=True)
     links: list[tuple[str, str]] = Field(default_factory=list, exclude=True)
     sources: dict[str, str] = Field(default_factory=dict)

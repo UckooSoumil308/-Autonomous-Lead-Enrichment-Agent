@@ -18,6 +18,7 @@ from .extraction import Result
 from .homepage import Homepage, normalize_domain
 from .navigation import Navigator
 from .providers import Settings
+from .recovery import EXTENDED_PAGES
 from .scheduler import Mode, Scheduler
 from .tavily import SearchBudget, Tavily
 from .terminal import Terminal
@@ -38,6 +39,7 @@ async def run(
     max_pages: int = MAX_PAGES,
     search_budget: SearchBudget | None = "auto",
     corroborate: bool = False,
+    adaptive_pages: int | None = None,
 ) -> Result:
     async with httpx.AsyncClient(timeout=12, trust_env=False) as client:
         search = (
@@ -58,6 +60,7 @@ async def run(
             scheduler,
             search=search,
             corroborate=corroborate,
+            adaptive_pages=adaptive_pages,
         )
         navigator.account(result)
         return result
@@ -173,7 +176,13 @@ def main() -> int:
     parser.add_argument(
         "--output-dir", type=Path, help="Directory for output.json and diagnostics.json"
     )
-    parser.add_argument("--max-pages", type=int, choices=range(1, MAX_PAGES + 1), default=MAX_PAGES)
+    parser.add_argument(
+        "--max-pages",
+        type=int,
+        choices=range(1, MAX_PAGES + 1),
+        default=None,
+        help="Explicit page limit. Omit to allow adaptive follow-ups up to 10 pages.",
+    )
     parser.add_argument(
         "--search-budget",
         type=parse_budget,
@@ -218,6 +227,8 @@ def main() -> int:
         cfg = Settings.read()
         start = perf_counter()
         show = ui.report if ui else report
+        max_pages = MAX_PAGES if args.max_pages is None else args.max_pages
+        adaptive_pages = EXTENDED_PAGES if args.max_pages is None else None
         with ui.start(domains) if ui else nullcontext():
             if batch:
                 results = asyncio.run(
@@ -225,11 +236,12 @@ def main() -> int:
                         domains,
                         cfg,
                         args.provider,
-                        max_pages=args.max_pages,
+                        max_pages=max_pages,
                         concurrency=args.concurrency,
                         report=show,
                         search_budget=budget,
                         corroborate=args.corroborate,
+                        adaptive_pages=adaptive_pages,
                     )
                 )
                 elapsed = round((perf_counter() - start) * 1000)
@@ -238,7 +250,15 @@ def main() -> int:
                     print(f"{len(results)} unique domains in {elapsed / 1000:.2f}s")
             else:
                 result = asyncio.run(
-                    run(domains[0], args.provider, cfg, args.max_pages, budget, args.corroborate)
+                    run(
+                        domains[0],
+                        args.provider,
+                        cfg,
+                        max_pages,
+                        budget,
+                        args.corroborate,
+                        adaptive_pages,
+                    )
                 )
                 results = [result]
                 show(result)

@@ -136,7 +136,21 @@ class Scheduler:
         notes: list[str] = []
         attempts: list[Result] = []
         remaining = list(self.order)
+        waited = False
         while remaining and len(attempts) < 2:
+            # If every viable provider is cooling down, wait once for the
+            # earliest reset outside the locks. Reserve time for extraction.
+            if deadline and not waited and all(self.unavailable(q) for q in remaining):
+                delays = [
+                    self.gates[q].available_at - perf_counter()
+                    for q in remaining
+                    if self.unavailable(q) == "cooldown"
+                ]
+                if delays and 0 < min(delays) <= min(
+                    30, deadline - asyncio.get_running_loop().time() - 15
+                ):
+                    waited = True
+                    await asyncio.sleep(min(delays))
             p = remaining.pop(0)
             gate = self.gates[p]
             # Recheck after waiting. Another domain may have just hit a limit.

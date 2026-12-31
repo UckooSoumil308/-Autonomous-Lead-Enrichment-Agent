@@ -15,6 +15,10 @@ IGNORE = re.compile(
     r"(?:^|/)(?:login|logout|sign-?up|register|auth|customers?|case-studies|integrations|pricing-calculator|partners?|events|docs/api|blog|terms|privacy|legal|investors?|jobs|download|unsubscribe|delete|checkout)(?:/|$)",
     re.I,
 )
+HARD = re.compile(
+    r"(?:^|/)(?:login|logout|sign-?up|register|auth|checkout|unsubscribe|delete|download|jobs|customers?|case-studies|integrations|pricing-calculator|partners?|docs/api)(?:/|$)",
+    re.I,
+)
 CATEGORIES = {
     "team": r"^(?:meet (?:the |our )?|our |the |company |executive |management )?(?:leadership|founders?|management team|executives?|people|team)(?: team)?$",
     "press": r"^(?:press|press and media|press media|newsroom|media kit)$",
@@ -43,7 +47,7 @@ class Candidate:
     origin: str
 
 
-def canonical(base: str, href: str, domain: str) -> str | None:
+def canonical(base: str, href: str, domain: str, *, targeted: bool = False) -> str | None:
     if not href or len(href) > 1000 or any(ch in href for ch in ("\\", "\r", "\n", "\t")):
         return None
     try:
@@ -61,7 +65,7 @@ def canonical(base: str, href: str, domain: str) -> str | None:
         return None
     path = url.path or "/"
     if (
-        IGNORE.search(path)
+        (HARD if targeted else IGNORE).search(path)
         or re.search(r"\.[a-z0-9]{2,5}$", path, re.I)
         and not path.lower().endswith((".html", ".htm"))
     ):
@@ -76,7 +80,7 @@ def identity(url: str) -> str:
     # Collapse regional variants only for corporate pages, preserving the real fetch URL.
     normalized = url.replace("https://www.", "https://", 1).rstrip("/")
     return re.sub(
-        r"^(https://[^/]+)/(?:[a-z]{2}(?:-[a-z]{2})?)/(?=(?:newsroom|press|about|company|leadership|team|founders)(?:/|$))",
+        r"^(https://[^/]+)/(?:[a-z]{2}(?:-[a-z]{2})?)/(?=(?:newsroom|press|about|company|leadership|team|founders|help|support)(?:/|$))",
         r"\1/",
         normalized,
         flags=re.I,
@@ -172,15 +176,42 @@ def sitemap_urls(data: bytes, *, index: bool = False) -> list[str]:
 
 
 async def read_xml(client: httpx.AsyncClient, url: str) -> tuple[str, bytes]:
+    original = urlsplit(url)
+    for hop in range(3):
+        status, body, location = await xml_response(client, url)
+        if not location:
+            return status, body
+        target = urlsplit(urljoin(url, location))
+        if (
+            hop == 2
+            or target.scheme != "https"
+            or target.netloc != original.netloc
+            or target.query
+            or target.fragment
+            or not target.path.endswith(".xml")
+            or not await public_host(target.hostname or "")
+        ):
+            return status, b""
+        url = target.geturl()
+    return "redirect_limit", b""
+
+
+async def xml_response(client: httpx.AsyncClient, url: str) -> tuple[str, bytes, str | None]:
     async with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as res:
         if res.status_code != 200:
-            return f"http_{res.status_code}", b""
+            return (
+                f"http_{res.status_code}",
+                b"",
+                res.headers.get("location")
+                if res.status_code in {301, 302, 303, 307, 308}
+                else None,
+            )
         body = bytearray()
         async for chunk in res.aiter_bytes(16384):
             body.extend(chunk)
             if len(body) > MAX_XML:
-                return "too_large", b""
-        return "ok", bytes(body)
+                return "too_large", b"", None
+        return "ok", bytes(body), None
 
 
 def child_maps(parent: str, data: bytes) -> list[str]:
@@ -230,3 +261,41 @@ async def sitemap(base: str) -> tuple[str, list[str]]:
             return ("ok" if urls else "empty_or_invalid"), urls[:4000]
     except (httpx.HTTPError, TimeoutError):
         return "unavailable", []
+
+
+def targeted_candidate(
+    base: str, href: str, label: str, domain: str, missing: set[str], names: list[str] | None = None
+) -> Candidate | None:
+    url = canonical(base, href, domain, targeted=True)
+    if not url:
+        return None
+    path = urlsplit(url).path.strip("/")
+    if len(path.split("/")) > 5 or urlsplit(url).query:
+        return None
+    known = any(name in path.lower() for name in names or [])
+    if re.match(r"^[a-z]{2}(?:-[a-z]{2})?/", path, re.I) and not path.startswith("en/"):
+        if "people" not in missing or not known:
+            return None
+    text = re.sub(r"[-_/]+", " ", path + " " + label[:120])
+    if "people" in missing and (
+        known
+        or re.search(
+            r"\b(?:co[- ]?founders?|founders?|founding|our story|our journey|how it started|who we are|inside the company|behind us|meet the team|leadership|executives?)\b",
+            text,
+            re.I,
+        )
+    ):
+        return Candidate(url, "team", 2, "targeted")
+    if "profiles" in missing and re.search(
+        r"\b(?:authors?|leadership|team|co[- ]?founders?|founders?)\b", text, re.I
+    ):
+        return Candidate(url, "team", 2, "targeted")
+    if missing & {"email", "contact_privacy"} and re.search(
+        r"\b(?:privacy|legal|security|trust center|contact|press)\b", text, re.I
+    ):
+        return Candidate(url, "contact", 2, "targeted")
+    if missing & {"product", "audience"} and re.search(
+        r"\b(?:product|solutions|use cases|industries|features)\b", text, re.I
+    ):
+        return Candidate(url, "product", 2, "targeted")
+    return None

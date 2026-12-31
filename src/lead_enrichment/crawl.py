@@ -25,6 +25,7 @@ CRAWL_SECONDS = 32  # Leave time for the model within the 60-second job target.
 @dataclass
 class Plan:
     domain: str
+    research_links: dict[tuple[str, str], str] = field(default_factory=dict)
     pending: dict[str, Candidate] = field(default_factory=dict)
     visited: set[str] = field(default_factory=set)
     kinds: set[str] = field(default_factory=set)
@@ -41,6 +42,8 @@ class Plan:
     def offer(self, base: str, href: str, label: str, depth: int, origin: str) -> None:
         if depth > MAX_DEPTH:
             return
+        if len(self.research_links) < 5000:
+            self.research_links.setdefault((base, href), label)
         link = candidate(base, href, label, self.domain, depth, origin)
         if link:
             key = identity(link.url)
@@ -251,7 +254,16 @@ async def collect(
         if not plan.pages:
             raise PageFailure("browser_timeout") from None
         stop = "crawl_deadline"
-    return merge(plan.pages, plan.visits, stop)
+    merged = merge(plan.pages, plan.visits, stop)
+    merged.research_links = list(
+        dict.fromkeys(
+            [
+                *merged.research_links,
+                *((base, href, label) for (base, href), label in plan.research_links.items()),
+            ]
+        )
+    )
+    return merged
 
 
 async def crawl_site(

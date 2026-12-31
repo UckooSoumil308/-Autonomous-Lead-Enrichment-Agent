@@ -155,7 +155,11 @@ def evaluate(result: "Result") -> dict[str, FieldBasis]:
                     "probable",
                     "external_only",
                     identity=profile_key(candidate.url),
-                    match="name_company_role" if full else "slug_plus_initial",
+                    match="published_name_link"
+                    if hit and not profile_key(hit.url)
+                    else "name_company_role"
+                    if full
+                    else "slug_plus_initial",
                     extra=a.search.matches.get(path + ".linkedin_candidate", [])
                     + a.search.matches.get(path + ".independent", []),
                 )

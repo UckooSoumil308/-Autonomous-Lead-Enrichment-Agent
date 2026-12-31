@@ -9,7 +9,7 @@ from playwright.async_api import Browser, Error, async_playwright
 
 from .basis import Decision
 from .browser import configure_browser
-from .crawl import Plan, visit
+from .crawl import ChoosePage, Plan, visit
 from .discovery import Candidate, canonical, identity
 from .extraction import FounderCandidate, Leader, ProfileCandidate, Result
 from .grounding import affiliated, executive_title, profile_matches
@@ -24,6 +24,7 @@ from .identity import (
     linkedin,
     official,
     profile_excerpt,
+    published_profiles,
 )
 from .investigation import accept_page, distinguish
 from .investigation import plan as investigation_plan
@@ -227,7 +228,7 @@ async def verify_external(
     src = a.source
     if (
         not src
-        or src.stop_reason != "reserved_for_identity"
+        or (src.stop_reason != "reserved_for_identity" and src.stop_reason != "no_useful_links")
         or sum(v.reason != "missing_links" for v in src.visits) >= limit
     ):
         return
@@ -373,7 +374,13 @@ async def discover(
     )
 
 
-async def investigate(result: Result, api: Tavily, browser: Browser | None, max_pages: int) -> None:
+async def investigate(
+    result: Result,
+    api: Tavily,
+    browser: Browser | None,
+    max_pages: int,
+    choose: ChoosePage | None = None,
+) -> None:
     """Re-evaluate after each action. A query can run only once in this job."""
     p, a = result.profile, result.audit
     source = a.source
@@ -382,11 +389,22 @@ async def investigate(result: Result, api: Tavily, browser: Browser | None, max_
         return
     seen = {c.query for c in trace.calls}
     while True:
-        action = next(
-            (step for step in investigation_plan(result, max_pages) if step.query not in seen), None
-        )
-        if not action:
+        eligible = [
+            step for step in investigation_plan(result, max_pages) if step.query not in seen
+        ]
+        if not eligible:
             return
+        action = eligible[0]
+        remaining = max_pages - sum(v.reason != "missing_links" for v in source.visits)
+        if choose and len(eligible) > 1 and remaining <= len(eligible):
+            choices = {f"A{i}": step for i, step in enumerate(eligible[:5], 1)}
+            descriptions = {key: f"{step.kind} for {step.field}" for key, step in choices.items()}
+            selected = await choose({**descriptions, "STOP": "Stop if evidence is sufficient"})
+            if selected == "STOP":
+                a.decisions.append(Decision(field="research", action="stop", outcome="model_stop"))
+                return
+            action = choices.get(selected or "", action)
+            choose = None
         seen.add(action.query)
         decision = Decision(field=action.field, action=action.kind, outcome="interrupted")
         a.decisions.append(decision)
@@ -397,9 +415,9 @@ async def investigate(result: Result, api: Tavily, browser: Browser | None, max_
         decision.outcome = "no_new_evidence"
         if action.kind == "resolve_identity":
             person = p.key_leadership[action.index]
-            selected = distinguish(person.name, p.domain, a.profile_candidates[person.name], hits)
-            if selected:
-                matched_url, proof = selected
+            resolved = distinguish(person.name, p.domain, a.profile_candidates[person.name], hits)
+            if resolved:
+                matched_url, proof = resolved
                 path = f"key_leadership[{action.index}]"
                 for key in trace.matches[path + ".conflict"]:
                     h = trace.evidence[key]
@@ -448,6 +466,7 @@ async def enrich_founders(
     max_pages: int,
     corroborate_all: bool,
     seconds: float,
+    choose: ChoosePage | None = None,
 ) -> None:
     """Optional discovery must never invalidate an accepted first-party result."""
     started = perf_counter()
@@ -458,21 +477,93 @@ async def enrich_founders(
             return
         async with asyncio.timeout(seconds):
             await discover(result, api, browser, max_pages, corroborate_all)
-            await investigate(result, api, browser, max_pages)
+            await investigate(result, api, browser, max_pages, choose)
     except TimeoutError:
         trace.status = "deadline"
     except Exception as exc:
         trace.status = "search_error"
         result.audit.notes.append("search_error:" + type(exc).__name__)
     finally:
-        for call in trace.calls:
-            if call.status == "pending":
-                call.status = "interrupted"
-        usage = result.profile.usage
-        usage.tavily_reserved = sum(c.reserved for c in trace.calls)
-        usage.tavily_credits = (
-            None
-            if any(c.credits is None for c in trace.calls)
-            else sum(c.credits or 0 for c in trace.calls)
-        )
-        result.audit.timings_ms["search"] = round((perf_counter() - started) * 1000)
+        account_search(result, started)
+
+
+def account_search(result: Result, started: float) -> None:
+    trace = result.audit.search
+    for call in trace.calls:
+        if call.status == "pending":
+            call.status = "interrupted"
+    usage = result.profile.usage
+    usage.tavily_reserved = sum(c.reserved for c in trace.calls)
+    usage.tavily_credits = (
+        None
+        if any(c.credits is None for c in trace.calls)
+        else sum(c.credits or 0 for c in trace.calls)
+    )
+    times = result.audit.timings_ms
+    times["search"] = times.get("search", 0) + round((perf_counter() - started) * 1000)
+
+
+async def recover_profiles(result: Result, api: Tavily, seconds: float) -> None:
+    """After page recovery, try independent biographies for still missing profiles."""
+    p, a = result.profile, result.audit
+    trace = a.search
+    if seconds < 1 or trace.status not in {"matched", "no_match", "already_covered"}:
+        return
+    started = perf_counter()
+    try:
+        async with asyncio.timeout(seconds):
+            targets = [
+                (i, person)
+                for i, person in enumerate(p.key_leadership)
+                if not person.linkedin_url
+                and not person.linkedin_candidate
+                and person.name not in a.profile_candidates
+                and "founder" in person.role.casefold()
+                and re.fullmatch(NAME, person.name)
+            ]
+            # One roster can identify several founders. Reuse its evidence
+            # across the company, including names searched earlier.
+            rows: list[Hit] = []
+            for _, person in targets:
+                if published_profiles(person.name, p.domain, rows):
+                    continue
+                query = f'"{person.name}" "{brand(p.domain)}" "linkedin.com/in/" -site:linkedin.com'
+                if any(c.query == query for c in trace.calls):
+                    continue
+                rows.extend(await api.find(trace, query))
+                if trace.calls[-1].status not in {"ok", "empty"}:
+                    trace.status = trace.calls[-1].status
+                    break
+            for i, person in targets:
+                path = f"key_leadership[{i}].linkedin_candidate"
+                decision = Decision(field=path, action="publisher_profile", outcome="interrupted")
+                a.decisions.append(decision)
+                matches = published_profiles(person.name, p.domain, rows)
+                decision.outcome = "no_new_evidence"
+                if len(matches) == 1:
+                    url, proof = next(iter(matches.items()))
+                    if any(
+                        other.linkedin_url == url
+                        or (other.linkedin_candidate and other.linkedin_candidate.url == url)
+                        for other in p.key_leadership
+                    ):
+                        decision.outcome = "identity_conflict"
+                        continue
+                    person.linkedin_candidate = ProfileCandidate(
+                        url=url, source_id=cite(trace, path, proof)
+                    )
+                    decision.outcome = "probable"
+                    if trace.status in {"already_covered", "no_match"}:
+                        trace.status = "matched"
+                elif matches:
+                    a.profile_candidates[person.name] = sorted(matches)
+                    for proof in matches.values():
+                        cite(trace, f"key_leadership[{i}].conflict", proof)
+                    decision.outcome = "ambiguous"
+    except TimeoutError:
+        trace.status = "deadline"
+    except Exception as exc:
+        trace.status = "search_error"
+        a.notes.append("search_error:" + type(exc).__name__)
+    finally:
+        account_search(result, started)

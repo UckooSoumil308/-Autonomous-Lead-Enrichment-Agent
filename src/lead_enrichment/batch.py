@@ -12,10 +12,11 @@ from .basis import finalize
 from .browser import configure_browser
 from .crawl import MAX_PAGES, crawl_site
 from .extraction import Result, assemble
-from .founders import enrich_founders
+from .founders import enrich_founders, recover_profiles
 from .homepage import Homepage, PageFailure, normalize_domain
 from .navigation import Navigator
 from .providers import Settings
+from .recovery import recover
 from .scheduler import Mode, Scheduler
 from .tavily import SearchBudget, Tavily
 
@@ -33,6 +34,7 @@ async def run_site(
     search: Tavily | None = None,
     browser: Browser | None = None,
     corroborate: bool = False,
+    adaptive_pages: int | None = None,
 ) -> Result:
     """Isolate an ordinary site failure while propagating cancellation."""
     started = perf_counter()
@@ -60,7 +62,30 @@ async def run_site(
         result = assemble(domain, page, scheduler.order[0], {"status": reason}, None)
     if search is not None and page is not None:
         remaining = DOMAIN_SECONDS - (perf_counter() - started)
-        await enrich_founders(result, search, browser, max_pages, corroborate, remaining)
+        action_selector = Navigator(scheduler)
+        await enrich_founders(
+            result, search, browser, max_pages, corroborate, remaining, action_selector.choose
+        )
+        action_selector.account(result)
+    if page is not None and page.research_links:
+        remaining = DOMAIN_SECONDS - (perf_counter() - started)
+        if remaining > 1:
+            try:
+                async with asyncio.timeout(remaining):
+                    await recover(
+                        result,
+                        scheduler,
+                        browser,
+                        asyncio.get_running_loop().time() + remaining,
+                        max_pages,
+                        adaptive_pages=adaptive_pages,
+                    )
+            except TimeoutError:
+                result.audit.notes.append("targeted_recovery_deadline")
+            except (Error, OSError, ValueError):
+                result.audit.notes.append("targeted_recovery_unavailable")
+    if search is not None and page is not None:
+        await recover_profiles(result, search, DOMAIN_SECONDS - (perf_counter() - started))
     finalize(result)
     finished = perf_counter()
     result.audit.timings_ms.update(
@@ -79,6 +104,7 @@ async def run_batch(
     concurrency: int = MAX_CONCURRENCY,
     search_budget: SearchBudget | None = "auto",
     corroborate: bool = False,
+    adaptive_pages: int | None = None,
     report: Callable[[Result], None] | None = None,
 ) -> list[Result]:
     """Validate first, enrich each distinct normalized domain once, retain input order."""
@@ -87,7 +113,7 @@ async def run_batch(
     targets = list(dict.fromkeys(normalize_domain(d) for d in domains))
     configure_browser()
     slots = asyncio.Semaphore(concurrency)
-    async with httpx.AsyncClient(timeout=12, trust_env=False) as client, async_playwright() as pw:
+    async with httpx.AsyncClient(timeout=18, trust_env=False) as client, async_playwright() as pw:
         scheduler = Scheduler(client, cfg, mode)
         search = (
             Tavily(client, cfg, search_budget)
@@ -124,6 +150,7 @@ async def run_batch(
                     search=search,
                     browser=browser,
                     corroborate=corroborate,
+                    adaptive_pages=adaptive_pages,
                 )
                 navigator.account(result)
                 result.audit.timings_ms["waiting_for_slot"] = waited
