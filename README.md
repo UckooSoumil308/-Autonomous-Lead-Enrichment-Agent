@@ -8,39 +8,19 @@ Turn public company domains into JSON profiles with a two-sentence overview, tar
 
 ## Quick start
 
-Use **Python 3.12**. Run commands from the repository root. Choose one installation method below. The PowerShell examples use the virtual environment's Python directly, so you can leave it deactivated.
+### 1. Clone and install
 
-### 1. Install dependencies
+Start with Git, Python 3.10 or newer with pip, and an internet connection. On macOS or Linux, use `python3` if `python` is unavailable.
 
-With **uv**, install the versions pinned in [uv.lock](uv.lock).
-
-```powershell
-uv sync --locked --python 3.12
+```sh
+git clone https://github.com/UckooSoumil308/-Autonomous-Lead-Enrichment-Agent.git lead-enrichment-agent
+cd lead-enrichment-agent
+python setup_project.py
 ```
 
-With **pip**, use [requirements.txt](requirements.txt), which includes the editable project and development tools.
+The installer uses uv (installing a local copy if needed), finds or downloads Python 3.12, installs the locked dependencies in `.venv`, and installs headless Chromium. It creates `.env` from the template and preserves an existing file. Run it again after dependency updates. No environment activation or PowerShell policy changes are needed.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-After either method, install headless Chromium and create your local configuration.
-
-```powershell
-$py = ".\.venv\Scripts\python.exe"
-& $py -m playwright install chromium --only-shell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-In a new PowerShell session, set `$py` again. On macOS or Linux, use `uv sync --locked --python 3.12`, then run the following.
-
-```bash
-.venv/bin/python -m playwright install chromium --only-shell
-test -f .env || cp .env.example .env
-```
-
-For the remaining examples, replace `& $py` with `.venv/bin/python` in a Unix shell.
+If setup finds an incompatible `.venv`, move it aside before rerunning. Linux hosts that lack Chromium system libraries may also need `.venv/bin/python -m playwright install-deps chromium` with administrator privileges.
 
 ### 2. Configure providers
 
@@ -48,36 +28,36 @@ Edit `.env` using [.env.example](.env.example) as a guide. Configure at least on
 
 | Service | Credentials in .env | Enable after confirming the free plan |
 | --- | --- | --- |
-| Groq · primary | `GROQ_API_KEY` | `GROQ_FREE_CONFIRMED=true` |
-| Cloudflare Workers AI · fallback | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `CLOUDFLARE_FREE_CONFIRMED=true` |
-| Tavily · optional founder and LinkedIn search | `TAVILY_API_KEY` | `TAVILY_FREE_CONFIRMED=true` |
+| [Groq API keys](https://console.groq.com/keys) · primary | `GROQ_API_KEY` | `GROQ_FREE_CONFIRMED=true` |
+| [Cloudflare Workers AI](https://dash.cloudflare.com/) · fallback | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `CLOUDFLARE_FREE_CONFIRMED=true` |
+| [Tavily dashboard](https://app.tavily.com/) · optional founder and LinkedIn search | `TAVILY_API_KEY` | `TAVILY_FREE_CONFIRMED=true` |
 
 The CLI reads the local file. Keep it private and leave paid overages disabled. The confirmation flags record your account settings. They cannot enforce provider billing.
 
 Check local model configuration without making network requests.
 
 ```powershell
-& $py -m lead_enrichment.checks
+python run.py --check
 ```
 
 A `ready` result means the credentials and confirmation flag are present. To verify access with a live request, add `--provider groq` or `--provider cloudflare`.
 
-### 3. Run the assessment
-
-[domains.json](domains.json) contains Postman, Supabase and Vapi. This command uses the same optional founder corroboration setting as the committed sample.
-
-```powershell
-& $py -m lead_enrichment --input domains.json --corroborate
-Get-Content .\outputs\batch\output.json -Raw
-```
+### 3. Run the agent
 
 To enter your own domains interactively, run the CLI without arguments.
 
 ```powershell
-& $py -m lead_enrichment
+python run.py
 ```
 
 At the prompt, enter `stripe.com` for one profile or `stripe.com, linear.app` for a batch. Press Enter to start or type `q` to quit. Use bare domains without a scheme, path or port.
+
+[domains.json](domains.json) contains Postman, Supabase and Vapi. This command uses the same optional founder corroboration setting as the committed sample.
+
+```powershell
+python run.py --input domains.json --corroborate
+Get-Content .\outputs\batch\output.json -Raw
+```
 
 ## Read the results
 
@@ -113,16 +93,16 @@ The three profiles above match the [assessment batch](examples/output.json). Two
 
 ```powershell
 # Single company
-& $py -m lead_enrichment stripe.com
+python run.py stripe.com
 
 # Batch with a separate output directory
-& $py -m lead_enrichment postman.com supabase.com vapi.ai --output-dir outputs/trial
+python run.py postman.com supabase.com vapi.ai --output-dir outputs/trial
 
 # Reuse cached searches while keeping the browser and LLM live
-& $py -m lead_enrichment --input domains.json --search-budget 0
+python run.py --input domains.json --search-budget 0
 
 # Check all available flags
-& $py -m lead_enrichment --help
+python run.py --help
 ```
 
 | Option | Behavior |
@@ -167,7 +147,41 @@ In `diagnostics.json`, inspect `execution_status` for operational failures and `
 
 The [Phase 6.8 evaluation](docs/PHASE6.8.md) verified all seven reference founders on two runs. The samples in `examples/` are earlier snapshots.
 
+## Manual installation (optional)
+
+Use these steps only if you prefer to manage the Python 3.12 environment yourself. Skip them after running `python setup_project.py`. The same `python run.py` commands work with either installation method.
+
+With **uv**, install the versions pinned in [uv.lock](uv.lock).
+
+```powershell
+uv sync --locked --python 3.12
+```
+
+With **pip**, use [requirements.txt](requirements.txt), which includes the editable project and development tools.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+After either method, install headless Chromium and create your local configuration.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -m playwright install chromium --only-shell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+In a new PowerShell session, set `$py` again. On macOS or Linux, use `uv sync --locked --python 3.12`, then run the following.
+
+```bash
+.venv/bin/python -m playwright install chromium --only-shell
+test -f .env || cp .env.example .env
+```
+
 ## Tests and evaluation
+
+In PowerShell, set `$py = ".\.venv\Scripts\python.exe"` in the current session. On macOS and Linux, replace `& $py` with `.venv/bin/python`.
 
 Run the offline suite after installing Chromium. Tests use local fixtures and mocked provider responses. They require no API keys.
 
