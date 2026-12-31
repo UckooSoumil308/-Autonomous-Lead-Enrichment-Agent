@@ -1,0 +1,46 @@
+{
+  "domain": "vercel.com",
+  "status": "complete",
+  "company_overview": "Vercel is an agentic infrastructure company. Vercel is the platform where humans and AI agents build, deploy and run software together.",
+  "target_audience": "developers",
+  "contact_emails": [
+    "responsible.disclosure@vercel.com"
+  ],
+  "key_leadership": [
+    {
+      "name": "Guillermo Rauch",
+      "role": "Founder and CEO",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Jeanne Grosser",
+      "role": "COO",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Malte Ubl",
+      "role": "CTO",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Harpreet Arora",
+      "role": "head of agentic infrastructure",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    }
+  ],
+  "founder_candidates": [],
+  "confidence_score": 0.8375,
+  "usage": {
+    "provider": "cloudflare",
+    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "input_tokens": 1579,
+    "completion_tokens": 404,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 1,
+    "tavily_reserved": 1
+  }
+}

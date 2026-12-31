@@ -1,0 +1,32 @@
+{
+  "domain": "notion.com",
+  "status": "complete",
+  "company_overview": "Notion offers an AI workspace. Notion can build Custom Agents, search across apps, and automate busywork.",
+  "target_audience": "team and agents",
+  "contact_emails": [],
+  "key_leadership": [
+    {
+      "name": "Ivan Zhao",
+      "role": "Co-Founder",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    },
+    {
+      "name": "Simon Last",
+      "role": "Co-Founder",
+      "linkedin_url": null,
+      "linkedin_candidate": null
+    }
+  ],
+  "founder_candidates": [],
+  "confidence_score": 0.725,
+  "usage": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "input_tokens": 4046,
+    "completion_tokens": 607,
+    "estimated_cost_usd": 0.0,
+    "tavily_credits": 0,
+    "tavily_reserved": 0
+  }
+}
