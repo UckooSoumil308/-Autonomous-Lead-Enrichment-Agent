@@ -8,9 +8,70 @@ Turn public company domains into JSON profiles with a two-sentence overview, tar
 
 ## Quick start
 
+[macOS Terminal](#macos-terminal) · [Windows PowerShell and Linux](#windows-powershell-and-linux)
+
+### macOS Terminal
+
+**1. Check prerequisites.** Open Terminal and run these commands. You need Git, Python 3.10 or newer with pip, and an internet connection.
+
+```bash
+git --version
+python3 --version
+python3 -m pip --version
+```
+
+If Git is missing, run `xcode-select --install` and finish the installation. If Python is missing, older than 3.10, or lacks pip, install [Python for macOS](https://www.python.org/downloads/macos/). Reopen Terminal and repeat the checks.
+
+**2. Clone and install once.** If you already cloned the repository, open its folder in Terminal and run just the last command.
+
+```bash
+cd "$HOME"
+git clone https://github.com/UckooSoumil308/-Autonomous-Lead-Enrichment-Agent.git lead-enrichment-agent
+cd lead-enrichment-agent
+python3 setup_project.py
+```
+
+Setup prepares Python 3.12, installs the dependencies and headless Chromium, and creates `.env` if needed. The launcher selects `.venv` automatically. No activation command is required.
+
+**3. Configure credentials.** Open the local settings file.
+
+```bash
+nano .env
+```
+
+For a minimal setup, paste your [Groq API key](https://console.groq.com/keys) after `GROQ_API_KEY=`. Set `GROQ_FREE_CONFIRMED=true` only after confirming the free plan. For Cloudflare fallback and Tavily search, see [Configure providers](#2-configure-providers). Save with **Control+O**, press **Return**, then exit with **Control+X**. Keep this file private.
+
+**4. Check configuration and start the interactive CLI.**
+
+```bash
+python3 run.py --check
+python3 run.py
+```
+
+The check reads local settings. Look for `ready` beside Groq. At `domains >`, type `stripe.com` or `stripe.com, linear.app` and press **Return**. Type `q` at the prompt to quit.
+
+**5. Run the assessment from the Terminal shell.** This processes Postman, Supabase and Vapi. The last two commands print the profiles and open the results folder in Finder.
+
+```bash
+python3 run.py --input domains.json --corroborate
+cat outputs/batch/output.json
+open outputs/batch
+```
+
+**Next time**, open Terminal and run these two commands. Adjust the path if you cloned elsewhere.
+
+```bash
+cd "$HOME/lead-enrichment-agent"
+python3 run.py
+```
+
+Continue to [Read the results](#read-the-results).
+
+### Windows PowerShell and Linux
+
 ### 1. Clone and install
 
-Start with Git, Python 3.10 or newer with pip, and an internet connection. On macOS or Linux, use `python3` if `python` is unavailable.
+Start with Git, Python 3.10 or newer with pip, and an internet connection. On Linux, use `python3` if `python` is unavailable.
 
 ```sh
 git clone https://github.com/UckooSoumil308/-Autonomous-Lead-Enrichment-Agent.git lead-enrichment-agent
