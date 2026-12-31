@@ -20,7 +20,15 @@ PRODUCT = (
     "Maple makes tools for backend developers. Its dashboard checks Node.js services for errors."
 )
 ROLE = "Rhea Example, Co-founder"
-PERSON = {"name": "Rhea Example", "role": "Co-founder", "evidence_id": "E2"}
+PERSON = {
+    "name": "Rhea Example",
+    "role": "Co-founder",
+    "evidence_id": "E2",
+    "company": "Maple",
+    "relationship": "founding",
+    "supporting_quote": ROLE,
+    "temporal_scope": "current",
+}
 LINK = "https://www.linkedin.com/in/example-founder"
 CLAIMS = {
     "overview_first": "Maple makes tools for backend developers.",

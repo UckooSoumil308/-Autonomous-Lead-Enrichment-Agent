@@ -317,7 +317,7 @@ def test_deadline_during_repair_preserves_audience(monkeypatch):
         return evidence(domain)
 
     async def handler(req):
-        if json.loads(req.content)["response_format"]["json_schema"]["name"] == "Extraction":
+        if json.loads(req.content)["response_format"]["json_schema"]["name"] == "LLMExtraction":
             return response(GOOD | {"overview_first": None})
         await asyncio.sleep(5)
 
@@ -329,3 +329,27 @@ def test_deadline_during_repair_preserves_audience(monkeypatch):
     assert r.profile.target_audience == "backend developers"
     assert r.profile.status == "partial"
     assert [c["status"] for c in r.audit.model_calls] == ["ok", "timeout"]
+
+
+def test_wait_for_earliest_provider_only_with_time_left(monkeypatch):
+    async def run(seconds):
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda req: response())
+        ) as client:
+            policy = Scheduler(client, CFG, "auto")
+            policy.gates["groq"].available_at = scheduler.perf_counter() + 14
+            policy.gates["cloudflare"].available_at = scheduler.perf_counter() + 7
+
+            async def release(delay):
+                assert 6 < delay <= 7
+                policy.gates["cloudflare"].available_at = 0
+
+            monkeypatch.setattr(scheduler.asyncio, "sleep", release)
+            return await policy.enrich(
+                TARGET, evidence(), asyncio.get_running_loop().time() + seconds
+            )
+
+    assert asyncio.run(run(10)).audit.provider_status == "cooldown"
+    ready = asyncio.run(run(45))
+    assert ready.profile.usage.provider == "cloudflare"
+    assert ready.audit.provider_status == "ok"

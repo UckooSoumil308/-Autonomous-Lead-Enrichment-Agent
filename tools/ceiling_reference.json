@@ -1,0 +1,90 @@
+{
+  "postman.com": {
+    "contacts": [
+      "info-jp@postman.com",
+      "info@postman.com"
+    ],
+    "people": {
+      "Abhinav Asthana": "https://www.linkedin.com/in/abhinavasthana",
+      "Ankit Sobti": "https://www.linkedin.com/in/ankit-sobti",
+      "Abhijit Kane": "https://in.linkedin.com/in/abhijitkane"
+    }
+  },
+  "supabase.com": {
+    "contacts": [
+      "abuse@supabase.com",
+      "help-events@supabase.com",
+      "legal@supabase.com",
+      "privacy@supabase.com",
+      "security@supabase.com"
+    ],
+    "people": {
+      "Ant Wilson": null,
+      "Paul Copplestone": null
+    }
+  },
+  "vapi.ai": {
+    "contacts": [
+      "support@vapi.ai"
+    ],
+    "people": {
+      "Jordan Dearsley": null,
+      "Nikhil Gupta": null
+    }
+  },
+  "grafana.com": {
+    "contacts": [
+      "info@grafana.com",
+      "partners@grafana.com",
+      "press@grafana.com"
+    ],
+    "people": {
+      "Raj Dutt": "https://linkedin.com/in/radutt",
+      "Torkel Ödegaard": null,
+      "Anthony Wood": null
+    }
+  },
+  "vercel.com": {
+    "contacts": [
+      "responsible.disclosure@vercel.com",
+      "privacy@vercel.com"
+    ],
+    "people": {
+      "Guillermo Rauch": null
+    }
+  },
+  "notion.com": {
+    "contacts": [
+      "team@makenotion.com",
+      "security@makenotion.com"
+    ],
+    "people": {
+      "Ivan Zhao": null,
+      "Simon Last": null
+    }
+  },
+  "stripe.com": {
+    "contacts": [
+      "media@stripe.com"
+    ],
+    "people": {
+      "Patrick Collison": null,
+      "John Collison": null
+    }
+  },
+  "linear.app": {
+    "contacts": [
+      "hello@linear.app"
+    ],
+    "people": {
+      "Karri Saarinen": null,
+      "Jori Lallo": null,
+      "Tuomas Artman": null,
+      "Cristina Cordova": null,
+      "Tom Moor": null,
+      "Casey Bertenthal": null,
+      "Jamie Finnigan": null,
+      "Conor Muirhead": null
+    }
+  }
+}
