@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1018" width="1200" height="1018" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">Adaptive research workflow</title><desc id="desc">The crawler ranks links before extraction. A second loop investigates gaps that remain after validation.</desc>
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#526982"/></marker></defs>
+<rect x="0" y="0" width="1200" height="1018" rx="20" fill="#f7f9fc" stroke="none" stroke-width="1.5"/>
+<rect x="36" y="28" width="8" height="53" rx="4" fill="#008879" stroke="none" stroke-width="1.5"/>
+<text x="60" y="42" font-size="15" fill="#007567" font-weight="700" text-anchor="start">LEAD ENRICHMENT AGENT     /     02   OF   04</text>
+<text x="59" y="81" font-size="35" fill="#102840" font-weight="700" text-anchor="start">Adaptive research workflow</text>
+<text x="36" y="118" font-size="20" fill="#354965" font-weight="400" text-anchor="start">The crawler ranks links before extraction. A second loop investigates gaps that remain after validation.</text>
+<rect x="36" y="150" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="164" width="75.0" height="26" rx="7" fill="#e3f7f2" stroke="none" stroke-width="1.5"/>
+<text x="65" y="183" font-size="14" fill="#007567" font-weight="700" text-anchor="start">START</text>
+<text x="55" y="220" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Visit the homepage</text>
+<text x="55" y="251" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Collect visible facts and links.</text>
+<text x="55" y="276" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Read structured metadata.</text>
+<rect x="431" y="150" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="164" width="65.2" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="183" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">PLAN</text>
+<text x="450" y="220" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Review coverage</text>
+<text x="450" y="251" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Rank useful unvisited links.</text>
+<text x="450" y="276" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Try the sitemap when needed.</text>
+<rect x="826" y="150" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="164" width="153.4" height="26" rx="7" fill="#e3f7f2" stroke="none" stroke-width="1.5"/>
+<text x="855" y="183" font-size="14" fill="#007567" font-weight="700" text-anchor="start">MORE TO LEARN</text>
+<text x="845" y="220" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Visit the next page</text>
+<text x="845" y="251" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Validate the destination.</text>
+<text x="845" y="276" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Retry blank pages without filters.</text>
+<path d="M376 223 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M771 223 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M995 296 V332 H712 V299" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#tip)"/>
+<text x="855" y="355" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">Update evidence</text>
+<path d="M600 296 v105" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<text x="501" y="348" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">Stop crawl</text>
+<rect x="431" y="404" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="418" width="94.60000000000001" height="26" rx="7" fill="#f1edff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="437" font-size="14" fill="#6347ae" font-weight="700" text-anchor="start">EXTRACT</text>
+<text x="450" y="474" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Validate the draft</text>
+<text x="450" y="505" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Check field citations and roles.</text>
+<text x="450" y="530" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Preserve supported values.</text>
+<rect x="36" y="404" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="418" width="173.0" height="26" rx="7" fill="#fff1d9" stroke="none" stroke-width="1.5"/>
+<text x="65" y="437" font-size="14" fill="#995007" font-weight="700" text-anchor="start">OPTIONAL SEARCH</text>
+<text x="55" y="474" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Research founders</text>
+<text x="55" y="505" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Recheck official sources.</text>
+<text x="55" y="530" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Look for missing profile links.</text>
+<path d="M429 477 H377" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M110 550 V639" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<rect x="36" y="642" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="656" width="104.4" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="65" y="675" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">REASSESS</text>
+<text x="55" y="712" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Any useful gaps left?</text>
+<text x="55" y="743" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Check time and page allowance.</text>
+<text x="55" y="768" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Skip exhausted categories.</text>
+<rect x="431" y="642" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="656" width="55.400000000000006" height="26" rx="7" fill="#e3f7f2" stroke="none" stroke-width="1.5"/>
+<text x="460" y="675" font-size="14" fill="#007567" font-weight="700" text-anchor="start">YES</text>
+<text x="450" y="712" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Recover evidence</text>
+<text x="450" y="743" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Try security.txt for email.</text>
+<text x="450" y="768" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Visit a shortlisted official page.</text>
+<path d="M376 715 H428" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M600 642 V596 H205 V639" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#tip)"/>
+<text x="414" y="587" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">Recheck after each visit</text>
+<rect x="826" y="642" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="656" width="163.20000000000002" height="26" rx="7" fill="#fff1d9" stroke="none" stroke-width="1.5"/>
+<text x="855" y="675" font-size="14" fill="#995007" font-weight="700" text-anchor="start">AFTER THE LOOP</text>
+<text x="845" y="712" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Finish research</text>
+<text x="845" y="743" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Try focused extraction if useful.</text>
+<text x="845" y="768" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Check public founder rosters.</text>
+<path d="M205 788 V840 H995 V791" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<text x="600" y="825" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">No useful action, stop selected, or budget reached</text>
+<rect x="826" y="404" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="418" width="84.80000000000001" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="855" y="437" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">FINISH</text>
+<text x="845" y="474" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Finalize and export</text>
+<text x="845" y="505" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Record matches and gaps.</text>
+<text x="845" y="530" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Keep partial results on failure.</text>
+<path d="M995 642 V553" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<rect x="36" y="910" width="1128" height="55" rx="11" fill="#142e46" stroke="none" stroke-width="1.5"/>
+<text x="600" y="945" font-size="19" fill="#ffffff" font-weight="700" text-anchor="middle">The crawl starts with 5 pages, depth 2 and 32 seconds. Recovery can reach 10 pages within the deadline.</text>
+</svg>

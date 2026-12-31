@@ -6,6 +6,8 @@ Turn public company domains into JSON profiles with a two-sentence overview, tar
 
 [View the sample output](examples/output.json) · [Review the email sources](docs/EMAIL-AUDIT.md) · [See repeatability results](docs/PHASE6.6.md) · [Review recovery tests](docs/PHASE6.7.md) · [See field verification results](docs/PHASE6.8.md)
 
+[Explore the architecture](docs/architecture/SYSTEM-ARCHITECTURE.md)
+
 ## Quick start
 
 [GitHub Codespaces](#github-codespaces) · [macOS Terminal](#macos-terminal) · [Windows PowerShell and Linux](#windows-powershell-and-linux)
@@ -232,6 +234,10 @@ python run.py --help
 | `--corroborate` | Also check founders whose first-party profiles are already complete. This can change the score. |
 
 ## How the agent works
+
+![System architecture showing how the agent turns public domains into verified profiles and audit records](docs/architecture/system-architecture.svg)
+
+[Architecture guide](docs/architecture/SYSTEM-ARCHITECTURE.md) | [Research workflow](docs/architecture/agent-workflow.svg) | [Model decisions](docs/architecture/llm-decision-flow.svg) | [Evidence and scoring](docs/architecture/evidence-validation.svg)
 
 1. **Discover.** Playwright renders the homepage in an isolated browser context. Python reads organization JSON-LD, visible text and links, then ranks pages against missing fields. The crawler can consult a sitemap and follow bounded pagination.
 2. **Select evidence.** Deduplication and per-field selection keep product descriptions from crowding out leadership evidence. The model receives up to 28 passages targeting 2,800 estimated evidence tokens. Raw HTML stays out of the prompt.

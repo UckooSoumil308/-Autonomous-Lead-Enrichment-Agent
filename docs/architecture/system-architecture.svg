@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 828" width="1200" height="828" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">System architecture</title><desc id="desc">Python coordinates each domain. Models propose claims and actions. Evidence checks decide what reaches the profile.</desc>
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#526982"/></marker></defs>
+<rect x="0" y="0" width="1200" height="828" rx="20" fill="#f7f9fc" stroke="none" stroke-width="1.5"/>
+<rect x="36" y="28" width="8" height="53" rx="4" fill="#008879" stroke="none" stroke-width="1.5"/>
+<text x="60" y="42" font-size="15" fill="#007567" font-weight="700" text-anchor="start">LEAD ENRICHMENT AGENT     /     01   OF   04</text>
+<text x="59" y="81" font-size="35" fill="#102840" font-weight="700" text-anchor="start">System architecture</text>
+<text x="36" y="118" font-size="20" fill="#354965" font-weight="400" text-anchor="start">Python coordinates each domain. Models propose claims and actions. Evidence checks decide what reaches the profile.</text>
+<rect x="36" y="150" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="164" width="124.0" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="65" y="183" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">01   INPUT</text>
+<text x="55" y="220" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Terminal or JSON file</text>
+<text x="55" y="251" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Read bare domains and options.</text>
+<text x="55" y="276" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Normalize and deduplicate.</text>
+<rect x="431" y="150" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="164" width="133.8" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="183" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">02   PYTHON</text>
+<text x="450" y="220" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Batch scheduler</text>
+<text x="450" y="251" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Up to 3 concurrent jobs.</text>
+<text x="450" y="276" font-size="18" fill="#354965" font-weight="400" text-anchor="start">60 seconds per admitted job.</text>
+<rect x="826" y="150" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="164" width="173.0" height="26" rx="7" fill="#e3f7f2" stroke="none" stroke-width="1.5"/>
+<text x="855" y="183" font-size="14" fill="#007567" font-weight="700" text-anchor="start">03   PLAYWRIGHT</text>
+<text x="845" y="220" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Render company pages</text>
+<text x="845" y="251" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Isolate each browser context.</text>
+<text x="845" y="276" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Collect text, links and JSON-LD.</text>
+<path d="M376 223 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M771 223 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M995 296 v62" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<rect x="826" y="361" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="375" width="143.60000000000002" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="855" y="394" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">04   CONTEXT</text>
+<text x="845" y="431" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Select evidence</text>
+<text x="845" y="462" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Rank and deduplicate passages.</text>
+<text x="845" y="487" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Assign IDs and retain sources.</text>
+<rect x="431" y="361" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="375" width="212.20000000000002" height="26" rx="7" fill="#f1edff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="394" font-size="14" fill="#6347ae" font-weight="700" text-anchor="start">05   MODEL + PYTHON</text>
+<text x="450" y="431" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Extract and validate</text>
+<text x="450" y="462" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Groq first, Cloudflare fallback.</text>
+<text x="450" y="487" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Check schema and citations.</text>
+<rect x="36" y="361" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="375" width="153.4" height="26" rx="7" fill="#fff1d9" stroke="none" stroke-width="1.5"/>
+<text x="65" y="394" font-size="14" fill="#995007" font-weight="700" text-anchor="start">06   OPTIONAL</text>
+<text x="55" y="431" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Research missing fields</text>
+<text x="55" y="462" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Tavily search and SQLite cache.</text>
+<text x="55" y="487" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Revisit pages and verify claims.</text>
+<path d="M429 434 h-52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M824 434 h-52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M205 507 v62" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<rect x="36" y="572" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="586" width="133.8" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="65" y="605" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">07   PYTHON</text>
+<text x="55" y="642" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Finalize each result</text>
+<text x="55" y="673" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Score accepted evidence.</text>
+<text x="55" y="698" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Assess job health separately.</text>
+<rect x="431" y="572" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="586" width="143.60000000000002" height="26" rx="7" fill="#e3f7f2" stroke="none" stroke-width="1.5"/>
+<text x="460" y="605" font-size="14" fill="#007567" font-weight="700" text-anchor="start">08   PROFILE</text>
+<text x="450" y="642" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">output.json</text>
+<text x="450" y="673" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Company, contacts and leaders.</text>
+<text x="450" y="698" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Confidence, candidates, usage.</text>
+<rect x="826" y="572" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="586" width="124.0" height="26" rx="7" fill="#e3f7f2" stroke="none" stroke-width="1.5"/>
+<text x="855" y="605" font-size="14" fill="#007567" font-weight="700" text-anchor="start">08   AUDIT</text>
+<text x="845" y="642" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">diagnostics.json</text>
+<text x="845" y="673" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Sources, excerpts and decisions.</text>
+<text x="845" y="698" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Failures, calls and timings.</text>
+<path d="M376 645 H428" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M399 645 V539 H995 V569" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<text x="600" y="531" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">Two files per destination</text>
+<rect x="36" y="744" width="1128" height="55" rx="11" fill="#142e46" stroke="none" stroke-width="1.5"/>
+<text x="600" y="779" font-size="19" fill="#ffffff" font-weight="700" text-anchor="middle">A batch shares the browser and provider limits. Each company keeps its own evidence and results.</text>
+</svg>

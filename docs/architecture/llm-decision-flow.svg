@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 866" width="1200" height="866" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">Model decisions and Python controls</title><desc id="desc">Navigation and extraction are separate tasks. Python limits the choices, validates replies and performs every tool call.</desc>
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#526982"/></marker></defs>
+<rect x="0" y="0" width="1200" height="866" rx="20" fill="#f7f9fc" stroke="none" stroke-width="1.5"/>
+<rect x="36" y="28" width="8" height="53" rx="4" fill="#008879" stroke="none" stroke-width="1.5"/>
+<text x="60" y="42" font-size="15" fill="#007567" font-weight="700" text-anchor="start">LEAD ENRICHMENT AGENT     /     03   OF   04</text>
+<text x="59" y="81" font-size="35" fill="#102840" font-weight="700" text-anchor="start">Model decisions and Python controls</text>
+<text x="36" y="118" font-size="20" fill="#354965" font-weight="400" text-anchor="start">Navigation and extraction are separate tasks. Python limits the choices, validates replies and performs every tool call.</text>
+<text x="205" y="164" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">PYTHON PREPARES</text>
+<text x="600" y="164" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">MODEL PROPOSES</text>
+<text x="995" y="164" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">PYTHON DECIDES</text>
+<rect x="36" y="187" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="201" width="124.0" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="65" y="220" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">NAVIGATION</text>
+<text x="55" y="257" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Build a shortlist</text>
+<text x="55" y="288" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Rank permitted pages or actions.</text>
+<text x="55" y="313" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Send IDs and brief descriptions.</text>
+<rect x="431" y="187" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="201" width="173.0" height="26" rx="7" fill="#f1edff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="220" font-size="14" fill="#6347ae" font-weight="700" text-anchor="start">OPTIONAL CHOICE</text>
+<text x="450" y="257" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Select one ID</text>
+<text x="450" y="288" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Choose a supplied option or</text>
+<text x="450" y="313" font-size="18" fill="#354965" font-weight="400" text-anchor="start">stop when offered.</text>
+<rect x="826" y="187" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="201" width="114.2" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="855" y="220" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">EXECUTION</text>
+<text x="845" y="257" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Resolve the choice</text>
+<text x="845" y="288" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Use a known URL or query.</text>
+<text x="845" y="313" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Invalid reply? Use ranked order.</text>
+<path d="M376 260 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M771 260 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<rect x="36" y="379" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="393" width="124.0" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="65" y="412" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">EXTRACTION</text>
+<text x="55" y="449" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Prepare passages</text>
+<text x="55" y="480" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Up to 28 in the initial context.</text>
+<text x="55" y="505" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Target about 2,800 tokens.</text>
+<rect x="431" y="379" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="393" width="182.8" height="26" rx="7" fill="#f1edff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="412" font-size="14" fill="#6347ae" font-weight="700" text-anchor="start">STRUCTURED DRAFT</text>
+<text x="450" y="449" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Propose fields</text>
+<text x="450" y="480" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Two sentences, audience, roles.</text>
+<text x="450" y="505" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Return supporting evidence IDs.</text>
+<rect x="826" y="379" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="393" width="124.0" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="855" y="412" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">VALIDATION</text>
+<text x="845" y="449" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Test each claim</text>
+<text x="845" y="480" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Check schema, quote and scope.</text>
+<text x="845" y="505" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Repair missing prose if possible.</text>
+<path d="M376 452 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M771 452 h52" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<path d="M995 525 v77" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<text x="899" y="566" font-size="16" fill="#435976" font-weight="700" text-anchor="middle">Ambiguous role only</text>
+<rect x="826" y="605" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="843" y="619" width="173.0" height="26" rx="7" fill="#f1edff" stroke="none" stroke-width="1.5"/>
+<text x="855" y="638" font-size="14" fill="#6347ae" font-weight="700" text-anchor="start">SEMANTIC REVIEW</text>
+<text x="845" y="675" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Check the relationship</text>
+<text x="845" y="706" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Review up to two eligible claims.</text>
+<text x="845" y="731" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Require the cited evidence ID.</text>
+<rect x="431" y="605" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="448" y="619" width="124.0" height="26" rx="7" fill="#eaf4ff" stroke="none" stroke-width="1.5"/>
+<text x="460" y="638" font-size="14" fill="#195d91" font-weight="700" text-anchor="start">ACCEPTANCE</text>
+<text x="450" y="675" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Apply the verdict</text>
+<text x="450" y="706" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Bind approval to the full claim.</text>
+<text x="450" y="731" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Hard rejections stay excluded.</text>
+<path d="M824 678 H772" fill="none" stroke="#526982" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#tip)"/>
+<rect x="36" y="605" width="338" height="146" rx="14" fill="#ffffff" stroke="#cdd8e5" stroke-width="1.5"/>
+<rect x="53" y="619" width="173.0" height="26" rx="7" fill="#fff1d9" stroke="none" stroke-width="1.5"/>
+<text x="65" y="638" font-size="14" fill="#995007" font-weight="700" text-anchor="start">PROVIDER POLICY</text>
+<text x="55" y="675" font-size="23" fill="#132d46" font-weight="700" text-anchor="start">Auto mode</text>
+<text x="55" y="706" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Groq first, Cloudflare fallback.</text>
+<text x="55" y="731" font-size="18" fill="#354965" font-weight="400" text-anchor="start">Respect cooldowns and quotas.</text>
+<rect x="36" y="779" width="1128" height="55" rx="11" fill="#142e46" stroke="none" stroke-width="1.5"/>
+<text x="600" y="814" font-size="19" fill="#ffffff" font-weight="700" text-anchor="middle">A failed overview repair can trigger a Cloudflare review. A provider outage can still leave usable site evidence.</text>
+</svg>
